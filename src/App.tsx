@@ -1,6 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
-import Dashboard from './pages/Dashboard';
 import Productos from './pages/Productos';
 import ProductoDetalle from './pages/ProductoDetalle';
 import RegistroProducto from './pages/RegistroProducto';
@@ -18,7 +17,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Layout />}>
-          <Route index element={<Dashboard />} />
+          <Route index element={<Productos />} />
           <Route path="productos" element={<Productos />} />
           <Route path="productos/:id" element={<ProductoDetalle />} />
           <Route path="productos/nuevo" element={<RegistroProducto />} />

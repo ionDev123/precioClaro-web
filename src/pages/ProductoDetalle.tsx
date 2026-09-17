@@ -4,7 +4,11 @@ import { productos, compras } from '../data/datosPrueba';
 
 function ProductoDetalle() {
   const { id } = useParams();
-  const producto = productos.find((p) => p.id === Number(id));
+  const productosGuardados = localStorage.getItem('productos-registrados');
+  const productosDisponibles = productosGuardados
+    ? [...productos, ...(JSON.parse(productosGuardados) as typeof productos)]
+    : productos;
+  const producto = productosDisponibles.find((p) => p.id === Number(id));
 
   if (!producto) {
     return (
