@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Share2, Download } from 'lucide-react';
-import { productos } from '../data/datosPrueba';
+import { useBaseDatos } from '../data/baseDatosStore';
 
 function Ofertas() {
-  const [productoId, setProductoId] = useState(productos[0].id);
-  const producto = productos.find((p) => p.id === productoId);
+  const { baseDatos } = useBaseDatos();
+  const productos = baseDatos.productos;
+  const productosActivos = productos.filter((producto) => !baseDatos.productosArchivados.includes(producto.id));
+  const [productoId, setProductoId] = useState(productosActivos[0]?.id ?? 0);
+  const producto = productosActivos.find((p) => p.id === productoId);
 
   if (!producto) return null;
 

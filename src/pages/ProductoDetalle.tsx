@@ -1,14 +1,11 @@
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Plus, TrendingUp, Calendar } from 'lucide-react';
-import { productos, compras } from '../data/datosPrueba';
+import { useBaseDatos } from '../data/baseDatosStore';
 
 function ProductoDetalle() {
   const { id } = useParams();
-  const productosGuardados = localStorage.getItem('productos-registrados');
-  const productosDisponibles = productosGuardados
-    ? [...productos, ...(JSON.parse(productosGuardados) as typeof productos)]
-    : productos;
-  const producto = productosDisponibles.find((p) => p.id === Number(id));
+  const { baseDatos } = useBaseDatos();
+  const producto = baseDatos.productos.find((p) => p.id === Number(id));
 
   if (!producto) {
     return (
@@ -21,7 +18,7 @@ function ProductoDetalle() {
     );
   }
 
-  const comprasProducto = compras.filter((c) => c.productoId === producto.id);
+  const comprasProducto = baseDatos.compras.filter((c) => c.productoId === producto.id);
 
   const colores: Record<string, string> = {
     verde: 'bg-alert-green',
@@ -40,6 +37,15 @@ function ProductoDetalle() {
       </Link>
 
       <div className="card">
+        {producto.imagen && (
+          <div className="mb-5 overflow-hidden rounded-lg bg-[#f1eee8]">
+            <img
+              src={producto.imagen}
+              alt={`Imagen de ${producto.nombre}`}
+              className="max-h-80 w-full object-cover"
+            />
+          </div>
+        )}
         <div className="flex items-start justify-between mb-4">
           <div>
             <h1 className="text-2xl font-bold text-text-primary mb-1">
@@ -128,10 +134,10 @@ function ProductoDetalle() {
             ))}
           </div>
         )}
-        <button className="btn-primario w-full mt-4 flex items-center justify-center gap-2">
+        <Link to={`/compras/nueva/${producto.id}`} className="btn-primario w-full mt-4 flex items-center justify-center gap-2">
           <Plus size={20} />
           Agregar compra
-        </button>
+        </Link>
       </div>
 
       <Link

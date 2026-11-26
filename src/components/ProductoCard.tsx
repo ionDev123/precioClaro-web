@@ -1,73 +1,102 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Package } from 'lucide-react';
 import type { Producto } from '../data/datosPrueba';
 
 interface ProductoCardProps {
   producto: Producto;
-  onCambiarEstado?: (id: number) => void;
 }
 
-function ProductoCard({ producto, onCambiarEstado }: ProductoCardProps) {
-  const colores: Record<string, string> = {
-    verde: 'bg-alert-green',
-    amarillo: 'bg-alert-yellow',
-    rojo: 'bg-alert-red',
+function ProductoCard({ producto }: ProductoCardProps) {
+  const [imagenDisponible, setImagenDisponible] = useState(Boolean(producto.imagen));
+  const diasCalculados = producto.fechaVencimiento
+    ? Math.ceil((Date.parse(`${producto.fechaVencimiento}T00:00:00Z`) - Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 86400000)
+    : producto.diasParaVencer;
+  const estadoActual = producto.tieneVencimiento && diasCalculados !== null
+    ? diasCalculados <= 3 ? 'rojo' : diasCalculados <= 10 ? 'amarillo' : 'verde'
+    : producto.estado;
+  const estados: Record<Producto['estado'], { etiqueta: string; color: string }> = {
+    verde: { etiqueta: 'Sin riesgo', color: 'bg-emerald-100 text-emerald-800' },
+    amarillo: { etiqueta: 'Próximo', color: 'bg-amber-100 text-amber-900' },
+    rojo: { etiqueta: 'Urgente', color: 'bg-rose-100 text-rose-800' },
   };
 
-  const textoVencimiento = producto.tieneVencimiento
-    ? `Vence en ${producto.diasParaVencer} días`
-    : 'Sin vencimiento';
+  const textoVencimiento = !producto.tieneVencimiento
+    ? 'Sin vencimiento'
+      : diasCalculados === null
+      ? 'Fecha pendiente'
+        : diasCalculados < 0
+          ? `Vencido hace ${Math.abs(diasCalculados)} días`
+          : diasCalculados === 0
+          ? 'Vence hoy'
+            : `Vence en ${diasCalculados} días`;
 
   return (
-    <div
-      style={{
-        transform: `rotate(${producto.id % 2 === 0 ? '0.6deg' : '-0.6deg'})`,
-      }}
-      className="group relative overflow-hidden border-2 border-[#796548] bg-[#30281f] p-0 font-mono shadow-[4px_4px_0_#17130f] transition-transform hover:rotate-0 hover:shadow-[6px_6px_0_#17130f]"
-    >
-      <div className="border-b-2 border-dashed border-[#796548] px-4 py-2 text-[10px] uppercase tracking-[0.2em] text-[#ad9875]">
-        Ficha de inventario // Nº {String(producto.id).padStart(3, '0')}
-      </div>
-      <div className="flex gap-3 p-4">
-        <div className={`w-1 shrink-0 ${colores[producto.estado]}`} />
+    <article className="group min-w-0 overflow-hidden rounded-lg border border-dark-border bg-dark-card shadow-sm transition duration-200 hover:-translate-y-1 hover:border-primary-light hover:shadow-card-hover">
+      <Link to={`/productos/${producto.id}`} className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+        <div className="relative aspect-[4/3] overflow-hidden bg-[#f1eee8]">
+          {imagenDisponible ? (
+            <img
+              src={producto.imagen}
+              alt={`Imagen de ${producto.nombre}`}
+              loading="lazy"
+              onError={() => setImagenDisponible(false)}
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-dark-surface text-text-muted">
+              <Package size={42} strokeWidth={1.5} aria-hidden="true" />
+            </div>
+          )}
+          <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm">
+            {producto.categoria}
+          </span>
+          <span className={`absolute right-3 top-3 rounded-full px-3 py-1 text-xs font-bold shadow-sm ${estados[estadoActual].color}`}>
+            {estados[estadoActual].etiqueta}
+          </span>
+        </div>
 
-        <div className="flex-1">
-          <Link to={`/productos/${producto.id}`} className="block">
-            <div className="mb-3 flex items-start justify-between gap-2">
-              <h3 className="text-base font-bold uppercase leading-tight text-[#eadcc2] transition-colors group-hover:text-[#f2bd63]">
+        <div className="p-4">
+          <div className="flex min-h-12 items-start justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold leading-snug text-text-primary group-hover:text-primary-light">
                 {producto.nombre}
               </h3>
-              <ArrowUpRight size={18} className="shrink-0 text-[#ad9875] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              <p className="mt-1 text-xs text-text-muted">
+                Código {producto.codigoBarras || 'sin registrar'}
+              </p>
             </div>
-          </Link>
-          <p className="mb-3 text-xs uppercase text-[#ad9875]">Grupo: {producto.categoria}</p>
-
-          <div className="flex items-end justify-between border-y border-dotted border-[#796548] py-3">
-            <span className="text-lg font-bold text-[#f2bd63]">
-              Bs. {producto.precio.toFixed(2)}
-            </span>
-            <span
-              className={`border border-[#17130f] px-2 py-1 text-[10px] font-bold uppercase text-[#17130f] ${colores[producto.estado]}`}
-            >
-              margen {producto.margen}%
-            </span>
+            <ArrowUpRight size={18} className="mt-1 shrink-0 text-text-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
           </div>
 
-          <p className="mt-3 text-xs text-[#c5b18d]">Nota: {textoVencimiento}</p>
+          <div className="mt-4 flex items-end justify-between border-t border-dark-border pt-3">
+            <div>
+              <p className="text-xs text-text-muted">Precio de venta</p>
+              <p className="mt-0.5 text-xl font-bold text-text-primary">
+                Bs. {producto.precio.toFixed(2)}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-text-muted">Margen</p>
+              <p className="mt-0.5 text-sm font-bold text-emerald-400">
+                {producto.margen}%
+              </p>
+            </div>
+          </div>
 
-          {onCambiarEstado && (
-            <button
-              type="button"
-              onClick={() => onCambiarEstado(producto.id)}
-              className="mt-4 inline-flex items-center gap-2 border border-[#796548] px-3 py-2 text-xs uppercase text-[#c5b18d] hover:bg-[#796548] hover:text-[#17130f]"
-            >
-              <RefreshCw size={14} />
-              Cambiar estado
-            </button>
-          )}
+          <div className="mt-3 grid gap-2 border-t border-dark-border pt-3 text-xs text-text-secondary">
+            <span className="inline-flex items-center gap-2">
+              <CalendarDays size={15} className="shrink-0" aria-hidden="true" />
+              <span>{textoVencimiento}</span>
+            </span>
+            <span className="flex items-center justify-between gap-2 text-text-muted">
+              <span>Costo</span>
+              <span className="font-medium text-text-secondary">Bs. {producto.costoPromedio.toFixed(2)}</span>
+            </span>
+          </div>
         </div>
-      </div>
-    </div>
+      </Link>
+    </article>
   );
 }
 

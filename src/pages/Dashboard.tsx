@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Search, Plus, Camera } from 'lucide-react';
 import ProductoCard from '../components/ProductoCard';
-import { productos } from '../data/datosPrueba';
+import { useBaseDatos } from '../data/baseDatosStore';
 
 function Dashboard() {
   const [busqueda, setBusqueda] = useState('');
+  const { baseDatos } = useBaseDatos();
+  const productos = baseDatos.productos.filter((producto) => !baseDatos.productosArchivados.includes(producto.id));
 
   const productosFiltrados = productos.filter((p) =>
     p.nombre.toLowerCase().includes(busqueda.toLowerCase())

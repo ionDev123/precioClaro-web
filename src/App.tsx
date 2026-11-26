@@ -11,12 +11,16 @@ import GuiaUso from './pages/GuiaUso';
 import Ofertas from './pages/Ofertas';
 import Etiquetas from './pages/Etiquetas';
 import Respaldo from './pages/Respaldo';
+import Reportes from './pages/Reportes';
+import Bitacora from './pages/Bitacora';
+import { BaseDatosProvider } from './data/BaseDatosContext';
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Layout />}>
+    <BaseDatosProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<Layout />}>
           <Route index element={<Productos />} />
           <Route path="productos" element={<Productos />} />
           <Route path="productos/:id" element={<ProductoDetalle />} />
@@ -29,9 +33,12 @@ function App() {
           <Route path="ofertas" element={<Ofertas />} />
           <Route path="etiquetas" element={<Etiquetas />} />
           <Route path="respaldo" element={<Respaldo />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+          <Route path="reportes" element={<Reportes />} />
+          <Route path="bitacora" element={<Bitacora />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </BaseDatosProvider>
   );
 }
 

@@ -1,6 +1,7 @@
 export interface Producto {
   id: number;
   nombre: string;
+  imagen?: string;
   categoria: string;
   precio: number;
   costoPromedio: number;
@@ -41,6 +42,7 @@ export interface Compra {
 
 export interface HistorialPrecio {
   id: number;
+  productoId?: number;
   fecha: string;
   precio: number;
   margen: number;
@@ -51,6 +53,7 @@ export const productos: Producto[] = [
   {
     id: 1,
     nombre: "Arroz Roa 1kg",
+    imagen: "/productos/arroz.jpg",
     categoria: "Abarrotes",
     precio: 2.50,
     costoPromedio: 1.85,
@@ -66,6 +69,7 @@ export const productos: Producto[] = [
   {
     id: 2,
     nombre: "Leche Alpina 1L",
+    imagen: "/productos/leche.jpg",
     categoria: "Lácteos",
     precio: 3.80,
     costoPromedio: 2.85,
@@ -81,6 +85,7 @@ export const productos: Producto[] = [
   {
     id: 3,
     nombre: "Queso Campesino 500g",
+    imagen: "/productos/queso.jpg",
     categoria: "Lácteos",
     precio: 8.20,
     costoPromedio: 6.97,
@@ -96,6 +101,7 @@ export const productos: Producto[] = [
   {
     id: 4,
     nombre: "Aceite Girasol 900ml",
+    imagen: "/productos/aceite.jpg",
     categoria: "Abarrotes",
     precio: 4.10,
     costoPromedio: 2.87,
@@ -111,6 +117,7 @@ export const productos: Producto[] = [
   {
     id: 5,
     nombre: "Yogurt Alpina Fresa 1L",
+    imagen: "/productos/yogur.jpg",
     categoria: "Lácteos",
     precio: 2.80,
     costoPromedio: 1.96,

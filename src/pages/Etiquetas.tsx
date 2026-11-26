@@ -1,7 +1,9 @@
 import { Printer, Download } from 'lucide-react';
-import { productos } from '../data/datosPrueba';
+import { useBaseDatos } from '../data/baseDatosStore';
 
 function Etiquetas() {
+  const { baseDatos } = useBaseDatos();
+  const productos = baseDatos.productos.filter((producto) => !baseDatos.productosArchivados.includes(producto.id));
   return (
     <div>
       <h1 className="titulo-pantalla">Generar Etiquetas</h1>

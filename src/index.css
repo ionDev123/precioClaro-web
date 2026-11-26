@@ -14,9 +14,9 @@ html, body, #root {
 }
 
 body {
-  font-family: 'Inter', system-ui, sans-serif;
-  background-color: #0F0B1F;
-  color: #F5F3FF;
+  font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
+  background-color: #F3F6F4;
+  color: #19332C;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -26,16 +26,16 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #1A1429;
+  background: #F3F6F4;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #3D2E5C;
+  background: #B8C9C1;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #8B5CF6;
+  background: #16745E;
 }
 
 @layer components {
@@ -70,5 +70,29 @@ body {
 
   .texto-muted {
     @apply text-sm text-text-muted;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible !important;
+  }
+
+  .print-area {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
+    color: #19332c;
+    background: white;
+  }
+
+  .no-print {
+    display: none !important;
   }
 }

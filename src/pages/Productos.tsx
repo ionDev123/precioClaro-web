@@ -1,12 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Search, Plus, Save, X } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Search, Plus, Save, X, ImagePlus, Pencil, Archive, ArchiveRestore } from "lucide-react";
 import ProductoCard from "../components/ProductoCard";
 import {
     categorias,
-    productos,
     proveedores,
     type Producto,
 } from "../data/datosPrueba";
+import { useBaseDatos } from "../data/baseDatosStore";
 
 const filtros = [
     { id: "todos", label: "Todos" },
@@ -17,6 +17,7 @@ const filtros = [
 
 type FormularioProducto = {
     nombre: string;
+    imagen: string;
     codigoBarras: string;
     categoria: string;
     proveedor: string;
@@ -28,6 +29,7 @@ type FormularioProducto = {
 
 const formularioInicial = (): FormularioProducto => ({
     nombre: "",
+    imagen: "",
     codigoBarras: "",
     categoria: categorias[0]?.nombre ?? "",
     proveedor: proveedores[0]?.nombre ?? "",
@@ -37,48 +39,63 @@ const formularioInicial = (): FormularioProducto => ({
     fechaVencimiento: "",
 });
 
+async function comprimirImagen(file: File): Promise<string> {
+    const bitmap = await createImageBitmap(file);
+    const escala = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * escala);
+    canvas.height = Math.round(bitmap.height * escala);
+    const contexto = canvas.getContext("2d");
+
+    if (!contexto) {
+        bitmap.close();
+        throw new Error("No se pudo procesar la imagen.");
+    }
+
+    contexto.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return canvas.toDataURL("image/jpeg", 0.75);
+}
+
 function Productos() {
-    const [productosRegistrados, setProductosRegistrados] = useState<Producto[]>(() => {
-        const guardados = localStorage.getItem("productos-registrados");
-        return guardados
-            ? [...productos, ...(JSON.parse(guardados) as Producto[])]
-            : productos;
-    });
+    const { baseDatos, actualizarBaseDatos } = useBaseDatos();
+    const productosRegistrados = baseDatos.productos;
+    const productosEliminados = baseDatos.productosArchivados;
     const [busqueda, setBusqueda] = useState("");
     const [filtro, setFiltro] = useState("todos");
+    const [mostrarArchivados, setMostrarArchivados] = useState(false);
     const [modalAbierto, setModalAbierto] = useState(false);
     const [formulario, setFormulario] = useState<FormularioProducto>(formularioInicial);
-
-    useEffect(() => {
-        const productosNuevos = productosRegistrados.filter(
-            (producto) => !productos.some((base) => base.id === producto.id),
-        );
-        localStorage.setItem(
-            "productos-registrados",
-            JSON.stringify(productosNuevos),
-        );
-    }, [productosRegistrados]);
-
+    const [productoEditadoId, setProductoEditadoId] = useState<number | null>(null);
 
     const productosFiltrados = productosRegistrados
+        .filter((producto) => productosEliminados.includes(producto.id) === mostrarArchivados)
         .filter((p) => p.nombre.toLowerCase().includes(busqueda.toLowerCase()))
         .filter((p) => filtro === "todos" || p.estado === filtro);
 
-    const cambiarEstadoProducto = (id: number) => {
-        setProductosRegistrados((productosActuales) =>
-            productosActuales.map((producto) => {
-                if (producto.id !== id) return producto;
+    const editarProducto = (producto: Producto) => {
+        setProductoEditadoId(producto.id);
+        setFormulario({
+            nombre: producto.nombre,
+            imagen: producto.imagen ?? "",
+            codigoBarras: producto.codigoBarras,
+            categoria: producto.categoria,
+            proveedor: producto.proveedor,
+            costo: String(producto.costoPromedio),
+            margen: String(producto.margen),
+            tieneVencimiento: producto.tieneVencimiento,
+            fechaVencimiento: producto.fechaVencimiento ?? "",
+        });
+        setModalAbierto(true);
+    };
 
-                const nuevoEstado =
-                    producto.estado === "verde"
-                        ? "amarillo"
-                        : producto.estado === "amarillo"
-                          ? "rojo"
-                          : "verde";
-
-                return { ...producto, estado: nuevoEstado };
-            }),
-        );
+    const cambiarEstadoArchivado = (id: number) => {
+        actualizarBaseDatos((actual) => ({
+            ...actual,
+            productosArchivados: actual.productosArchivados.includes(id)
+                ? actual.productosArchivados.filter((productoId) => productoId !== id)
+                : [...actual.productosArchivados, id],
+        }));
     };
 
     const registrarProducto = (event: FormEvent<HTMLFormElement>) => {
@@ -116,12 +133,12 @@ function Productos() {
                     : "verde";
 
         const nuevoProducto: Producto = {
-            id:
-                Math.max(
+            id: productoEditadoId ?? Math.max(
                     ...productosRegistrados.map((producto) => producto.id),
                     0,
                 ) + 1,
             nombre: formulario.nombre.trim(),
+            imagen: formulario.imagen,
             categoria: formulario.categoria,
             precio: costoNumerico * (1 + margenNumerico / 100),
             costoPromedio: costoNumerico,
@@ -141,11 +158,14 @@ function Productos() {
             codigoBarras: formulario.codigoBarras.trim(),
         };
 
-        setProductosRegistrados((productosActuales) => [
-            ...productosActuales,
-            nuevoProducto,
-        ]);
+        actualizarBaseDatos((actual) => ({
+            ...actual,
+            productos: productoEditadoId === null
+                ? [...actual.productos, nuevoProducto]
+                : actual.productos.map((producto) => producto.id === productoEditadoId ? nuevoProducto : producto),
+        }));
         setFormulario(formularioInicial());
+        setProductoEditadoId(null);
         setModalAbierto(false);
     };
 
@@ -185,18 +205,34 @@ function Productos() {
                 ))}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="mb-4 flex gap-2 border-b border-dark-border">
+                <button type="button" onClick={() => setMostrarArchivados(false)} className={`border-b-2 px-3 py-2 text-sm font-semibold ${!mostrarArchivados ? "border-primary text-primary" : "border-transparent text-text-secondary"}`}>
+                    Activos
+                </button>
+                <button type="button" onClick={() => setMostrarArchivados(true)} className={`border-b-2 px-3 py-2 text-sm font-semibold ${mostrarArchivados ? "border-primary text-primary" : "border-transparent text-text-secondary"}`}>
+                    Archivados ({productosEliminados.length})
+                </button>
+            </div>
+
+            <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {productosFiltrados.length > 0 ? (
                     productosFiltrados.map((producto) => (
-                        <ProductoCard
-                            key={producto.id}
-                            producto={producto}
-                            onCambiarEstado={cambiarEstadoProducto}
-                        />
+                        <div key={producto.id} className="min-w-0">
+                            <ProductoCard producto={producto} />
+                            <div className="flex border-x border-b border-dark-border bg-white">
+                                <button type="button" onClick={() => editarProducto(producto)} className="inline-flex flex-1 items-center justify-center gap-2 border-r border-dark-border px-3 py-2.5 text-sm font-semibold text-text-secondary hover:bg-dark-surface hover:text-primary">
+                                    <Pencil size={15} aria-hidden="true" /> Editar
+                                </button>
+                                <button type="button" onClick={() => cambiarEstadoArchivado(producto.id)} className="inline-flex flex-1 items-center justify-center gap-2 px-3 py-2.5 text-sm font-semibold text-text-secondary hover:bg-dark-surface hover:text-primary">
+                                    {mostrarArchivados ? <ArchiveRestore size={15} aria-hidden="true" /> : <Archive size={15} aria-hidden="true" />}
+                                    {mostrarArchivados ? "Restaurar" : "Archivar"}
+                                </button>
+                            </div>
+                        </div>
                     ))
                 ) : (
                     <p className="col-span-full rounded-lg border border-dashed border-dark-border p-8 text-center text-text-secondary">
-                        No hay productos para este filtro.
+                        {mostrarArchivados ? "No hay productos archivados." : "No hay productos para este filtro."}
                     </p>
                 )}
             </div>
@@ -230,7 +266,7 @@ function Productos() {
                                     id="registro-producto-titulo"
                                     className="text-xl font-bold text-text-primary"
                                 >
-                                    Registrar producto
+                                    {productoEditadoId === null ? "Registrar producto" : "Editar producto"}
                                 </h2>
                                 <p className="mt-1 text-sm text-text-muted">
                                     Añade los datos básicos del producto.
@@ -238,7 +274,7 @@ function Productos() {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => setModalAbierto(false)}
+                                onClick={() => { setModalAbierto(false); setProductoEditadoId(null); setFormulario(formularioInicial()); }}
                                 aria-label="Cerrar ventana"
                                 className="rounded-lg p-2 text-text-secondary hover:bg-dark-hover hover:text-text-primary"
                             >
@@ -250,6 +286,48 @@ function Productos() {
                             onSubmit={registrarProducto}
                             className="space-y-3"
                         >
+                            <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-4 rounded-lg border border-dark-border bg-dark-surface p-3">
+                                <div className="flex aspect-square items-center justify-center overflow-hidden rounded-md bg-[#f1eee8]">
+                                    {formulario.imagen ? (
+                                        <img
+                                            src={formulario.imagen}
+                                            alt="Vista previa del producto"
+                                            className="h-full w-full object-cover"
+                                        />
+                                    ) : (
+                                        <ImagePlus size={30} className="text-text-muted" aria-hidden="true" />
+                                    )}
+                                </div>
+                                <div>
+                                    <label
+                                        htmlFor="imagen-producto"
+                                        className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dark-border px-3 py-2 text-sm font-semibold text-text-primary hover:bg-dark-hover"
+                                    >
+                                        <ImagePlus size={16} aria-hidden="true" />
+                                        {formulario.imagen ? "Cambiar foto" : "Agregar foto"}
+                                    </label>
+                                    <input
+                                        id="imagen-producto"
+                                        type="file"
+                                        accept="image/*"
+                                        capture="environment"
+                                        className="sr-only"
+                                        onChange={async (event) => {
+                                            const file = event.target.files?.[0];
+                                            if (!file) return;
+                                            try {
+                                                const imagen = await comprimirImagen(file);
+                                                setFormulario((actual) => ({ ...actual, imagen }));
+                                            } catch {
+                                                window.alert("No se pudo cargar la imagen. Intenta con otro archivo.");
+                                            }
+                                        }}
+                                    />
+                                    <p className="mt-2 text-xs text-text-muted">
+                                        Foto desde cámara o galería
+                                    </p>
+                                </div>
+                            </div>
                             <div>
                                 <label
                                     htmlFor="nombre-producto"
@@ -314,7 +392,7 @@ function Productos() {
                                         }
                                         className="input-grande"
                                     >
-                                        {categorias.map((item) => (
+                                        {baseDatos.categorias.map((item) => (
                                             <option key={item.id}>
                                                 {item.nombre}
                                             </option>
@@ -339,7 +417,7 @@ function Productos() {
                                         }
                                         className="input-grande"
                                     >
-                                        {proveedores.map((item) => (
+                                        {baseDatos.proveedores.map((item) => (
                                             <option key={item.id}>
                                                 {item.nombre}
                                             </option>
@@ -449,7 +527,7 @@ function Productos() {
                                     className="btn-primario flex-1 flex items-center justify-center gap-2"
                                 >
                                     <Save size={20} />
-                                    Guardar producto
+                                    {productoEditadoId === null ? "Guardar producto" : "Guardar cambios"}
                                 </button>
                             </div>
                         </form>

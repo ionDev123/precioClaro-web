@@ -1,10 +1,14 @@
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Download } from 'lucide-react';
-import { productos, historialPrecios } from '../data/datosPrueba';
+import { useBaseDatos } from '../data/baseDatosStore';
 
 function HistorialPrecios() {
   const { productoId } = useParams();
-  const producto = productos.find((p) => p.id === Number(productoId));
+  const { baseDatos } = useBaseDatos();
+  const producto = baseDatos.productos.find((p) => p.id === Number(productoId));
+  const historialPrecios = baseDatos.historialPrecios.filter((item) =>
+    item.productoId === Number(productoId) || (item.productoId === undefined && Number(productoId) === 1),
+  );
 
   if (!producto) {
     return <div className="text-text-primary">Producto no encontrado</div>;
