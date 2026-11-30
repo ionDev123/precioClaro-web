@@ -13,6 +13,8 @@ function RegistroCompra() {
   const [fechaCompra, setFechaCompra] = useState(fechaHoy);
   const [fechaVencimiento, setFechaVencimiento] = useState('');
   const [costo, setCosto] = useState('');
+  const [cantidad, setCantidad] = useState('1');
+  const [numeroFactura, setNumeroFactura] = useState('');
   const [proveedor, setProveedor] = useState(producto?.proveedor ?? baseDatos.proveedores[0]?.nombre ?? '');
 
   if (!producto) {
@@ -20,52 +22,85 @@ function RegistroCompra() {
   }
 
   const costoNumerico = Number(costo);
+  const cantidadNumerica = Number(cantidad);
+  const costoTotal = costoNumerico * cantidadNumerica;
   const precioSugerido = costoNumerico * (1 + producto.margen / 100);
 
-  const guardarCompra = (event: FormEvent<HTMLFormElement>) => {
+  const guardarCompra = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!Number.isFinite(costoNumerico) || costoNumerico <= 0) return;
+    if (!Number.isInteger(cantidadNumerica) || cantidadNumerica <= 0) return;
 
     const compraId = Math.max(0, ...baseDatos.compras.map((item) => item.id)) + 1;
-    const historialId = Math.max(0, ...baseDatos.historialPrecios.map((item) => item.id)) + 1;
-    const diasParaVencer = fechaVencimiento
-      ? Math.ceil((new Date(`${fechaVencimiento}T00:00:00`).getTime() - Date.now()) / 86400000)
-      : null;
-    const estado = diasParaVencer === null || diasParaVencer > 10
-      ? 'verde'
-      : diasParaVencer <= 3 ? 'rojo' : 'amarillo';
+    const numeroLote = `LOTE-${String(compraId).padStart(5, '0')}`;
 
-    actualizarBaseDatos((actual) => ({
-      ...actual,
-      productos: actual.productos.map((item) => item.id === producto.id ? {
-        ...item,
-        costoPromedio: costoNumerico,
-        precio: precioSugerido,
-        fechaVencimiento: fechaVencimiento || item.fechaVencimiento,
-        diasParaVencer: fechaVencimiento ? diasParaVencer : item.diasParaVencer,
-        estado: fechaVencimiento ? estado : item.estado,
-        proveedor,
-      } : item),
-      compras: [...actual.compras, {
-        id: compraId,
-        productoId: producto.id,
-        numeroLote: `LOTE-${String(compraId).padStart(5, '0')}`,
-        fechaCompra,
-        fechaVencimiento: fechaVencimiento || null,
-        costoUnitario: costoNumerico,
-        proveedor,
-      }],
-      historialPrecios: [...actual.historialPrecios, {
-        id: historialId,
-        productoId: producto.id,
-        fecha: fechaCompra,
-        precio: precioSugerido,
-        margen: producto.margen,
-        proveedor,
-      }],
-    }));
+    try {
+      const respuesta = await fetch('/api/inventory/purchases', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productoId: producto.id,
+          numeroLote,
+          fechaCompra,
+          fechaVencimiento: fechaVencimiento || undefined,
+          cantidad: cantidadNumerica,
+          costoUnitario: costoNumerico,
+          numeroFactura: numeroFactura.trim(),
+          proveedor,
+        }),
+      });
+      if (!respuesta.ok) {
+        const error = await respuesta.json().catch(() => null) as { message?: string } | null;
+        throw new Error(error?.message ?? 'No se pudo registrar la compra en PostgreSQL.');
+      }
 
-    navigate(`/productos/${producto.id}`);
+      const resultado = await respuesta.json() as { purchase: { id: number }; stock: number; precio: number };
+      const diasParaVencer = fechaVencimiento
+        ? Math.ceil((new Date(`${fechaVencimiento}T00:00:00`).getTime() - Date.now()) / 86400000)
+        : null;
+      const estado = diasParaVencer === null || diasParaVencer > 10
+        ? 'verde'
+        : diasParaVencer <= 3 ? 'rojo' : 'amarillo';
+      const historialId = Math.max(0, ...baseDatos.historialPrecios.map((item) => item.id)) + 1;
+
+      actualizarBaseDatos((actual) => ({
+        ...actual,
+        productos: actual.productos.map((item) => item.id === producto.id ? {
+          ...item,
+          costoPromedio: costoNumerico,
+          precio: resultado.precio,
+          stock: resultado.stock,
+          fechaVencimiento: fechaVencimiento || item.fechaVencimiento,
+          diasParaVencer: fechaVencimiento ? diasParaVencer : item.diasParaVencer,
+          estado: fechaVencimiento ? estado : item.estado,
+          proveedor,
+        } : item),
+        compras: [...actual.compras, {
+          id: resultado.purchase.id,
+          productoId: producto.id,
+          numeroLote,
+          fechaCompra,
+          fechaVencimiento: fechaVencimiento || null,
+          cantidad: cantidadNumerica,
+          costoUnitario: costoNumerico,
+          costoTotal,
+          numeroFactura: numeroFactura.trim(),
+          proveedor,
+        }],
+        historialPrecios: [...actual.historialPrecios, {
+          id: historialId,
+          productoId: producto.id,
+          fecha: fechaCompra,
+          precio: resultado.precio,
+          margen: producto.margen,
+          proveedor,
+        }],
+      }));
+      navigate(`/productos/${producto.id}`);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'No se pudo registrar la compra.');
+    }
   };
 
   return (
@@ -97,6 +132,14 @@ function RegistroCompra() {
             <input id="costo-compra" type="number" min="0.01" step="0.01" required className="input-grande" placeholder="Ej: 1.85" value={costo} onChange={(event) => setCosto(event.target.value)} />
           </div>
           <div>
+            <label htmlFor="cantidad-compra" className="mb-1 block text-sm text-text-secondary">Cantidad *</label>
+            <input id="cantidad-compra" type="number" min="1" required className="input-grande" value={cantidad} onChange={(event) => setCantidad(event.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="numero-factura" className="mb-1 block text-sm text-text-secondary">Número de factura</label>
+            <input id="numero-factura" type="text" className="input-grande" value={numeroFactura} onChange={(event) => setNumeroFactura(event.target.value)} />
+          </div>
+          <div>
             <label htmlFor="proveedor-compra" className="mb-1 block text-sm text-text-secondary">Proveedor</label>
             <select id="proveedor-compra" className="input-grande" value={proveedor} onChange={(event) => setProveedor(event.target.value)}>
               {baseDatos.proveedores.map((item) => <option key={item.id} value={item.nombre}>{item.nombre}</option>)}
@@ -104,10 +147,10 @@ function RegistroCompra() {
           </div>
         </div>
 
-        <div className="mt-4 rounded-lg bg-surface p-3">
-          <p className="text-sm text-text-secondary">Precio de venta sugerido</p>
-          <p className="text-lg font-bold text-primary">Bs. {precioSugerido.toFixed(2)}</p>
-          <p className="mt-1 text-xs text-text-secondary">Calculado con el margen actual de {producto.margen}%.</p>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-lg bg-surface p-3"><p className="text-xs text-text-secondary">Costo total</p><p className="mt-1 text-lg font-bold text-text-primary">Bs. {Number.isFinite(costoTotal) ? costoTotal.toFixed(2) : '0.00'}</p></div>
+          <div className="rounded-lg bg-surface p-3"><p className="text-xs text-text-secondary">Nuevo stock</p><p className="mt-1 text-lg font-bold text-text-primary">{(producto.stock ?? 0) + (Number.isInteger(cantidadNumerica) && cantidadNumerica > 0 ? cantidadNumerica : 0)}</p></div>
+          <div className="rounded-lg bg-surface p-3"><p className="text-xs text-text-secondary">Precio sugerido</p><p className="mt-1 text-lg font-bold text-primary">Bs. {precioSugerido.toFixed(2)}</p></div>
         </div>
 
         <div className="mt-6 flex gap-2">

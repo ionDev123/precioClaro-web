@@ -23,6 +23,8 @@ type FormularioProducto = {
     proveedor: string;
     costo: string;
     margen: string;
+    stock: string;
+    stockMinimo: string;
     tieneVencimiento: boolean;
     fechaVencimiento: string;
 };
@@ -35,6 +37,8 @@ const formularioInicial = (): FormularioProducto => ({
     proveedor: proveedores[0]?.nombre ?? "",
     costo: "",
     margen: "30",
+    stock: "0",
+    stockMinimo: "0",
     tieneVencimiento: false,
     fechaVencimiento: "",
 });
@@ -83,6 +87,8 @@ function Productos() {
             proveedor: producto.proveedor,
             costo: String(producto.costoPromedio),
             margen: String(producto.margen),
+            stock: String(producto.stock),
+            stockMinimo: String(producto.stockMinimo),
             tieneVencimiento: producto.tieneVencimiento,
             fechaVencimiento: producto.fechaVencimiento ?? "",
         });
@@ -143,6 +149,8 @@ function Productos() {
             precio: costoNumerico * (1 + margenNumerico / 100),
             costoPromedio: costoNumerico,
             margen: margenNumerico,
+            stock: Number(formulario.stock),
+            stockMinimo: Number(formulario.stockMinimo),
             tieneVencimiento: formulario.tieneVencimiento,
             fechaVencimiento:
                 formulario.tieneVencimiento && formulario.fechaVencimiento
@@ -468,6 +476,53 @@ function Productos() {
                                             setFormulario({
                                                 ...formulario,
                                                 margen: event.target.value,
+                                            })
+                                        }
+                                        className="input-grande"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label
+                                        htmlFor="stock-producto"
+                                        className="mb-1 block text-sm text-text-secondary"
+                                    >
+                                        Stock
+                                    </label>
+                                    <input
+                                        id="stock-producto"
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        value={formulario.stock}
+                                        onChange={(event) =>
+                                            setFormulario({
+                                                ...formulario,
+                                                stock: event.target.value,
+                                            })
+                                        }
+                                        className="input-grande"
+                                    />
+                                </div>
+                                <div>
+                                    <label
+                                        htmlFor="stock-minimo-producto"
+                                        className="mb-1 block text-sm text-text-secondary"
+                                    >
+                                        Stock mínimo
+                                    </label>
+                                    <input
+                                        id="stock-minimo-producto"
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        value={formulario.stockMinimo}
+                                        onChange={(event) =>
+                                            setFormulario({
+                                                ...formulario,
+                                                stockMinimo: event.target.value,
                                             })
                                         }
                                         className="input-grande"

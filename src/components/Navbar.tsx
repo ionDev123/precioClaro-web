@@ -1,42 +1,46 @@
 import { LogOut, Menu, PackageCheck } from 'lucide-react';
+import { useBaseDatos } from '../data/baseDatosStore';
 
 interface NavbarProps {
+  usuario: string;
   onToggleSidebar: () => void;
   onCerrarSesion: () => void;
 }
 
-function Navbar({ onToggleSidebar, onCerrarSesion }: NavbarProps) {
+function Navbar({ usuario, onToggleSidebar, onCerrarSesion }: NavbarProps) {
+  const { estadoBackend } = useBaseDatos();
   return (
-    <header className="sticky top-0 z-30 border-b border-[#dce7e2] bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-[#e5ddec] bg-white/95 backdrop-blur">
       <div className="flex min-h-16 items-center justify-between px-3 sm:px-5">
         <div className="flex items-center gap-3">
           <button
             onClick={onToggleSidebar}
             aria-label="Abrir menú"
-            className="rounded-lg p-2 text-[#526760] transition-colors hover:bg-[#eff5f2] hover:text-[#16745e] md:hidden"
+            className="rounded-lg p-2 text-[#5e536a] transition-colors hover:bg-[#f0eaf6] hover:text-[#7046a6] md:hidden"
           >
             <Menu size={23} />
           </button>
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#16745e] text-white">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#7046a6] text-white">
             <PackageCheck size={20} aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-sm font-bold text-[#19332c]">Precio Claro</h1>
+            <h1 className="text-sm font-bold text-[#2d2638]">Precio Claro</h1>
             <p className="hidden text-xs text-[#75867f] sm:block">Gestión de tienda</p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="hidden items-center gap-2 rounded-full border border-[#dce7e2] px-3 py-1.5 text-xs font-medium text-[#526760] sm:inline-flex">
-            <span className="h-2 w-2 rounded-full bg-[#1a9b70]" />
-            Modo local
+          <span className="hidden items-center gap-2 rounded-full border border-[#e5ddec] px-3 py-1.5 text-xs font-medium text-[#5e536a] sm:inline-flex">
+            <span className={`h-2 w-2 rounded-full ${estadoBackend === 'conectado' ? 'bg-emerald-500' : estadoBackend === 'conectando' ? 'animate-pulse bg-amber-500' : 'bg-rose-500'}`} />
+            {estadoBackend === 'conectado' ? 'PostgreSQL conectada' : estadoBackend === 'conectando' ? 'Conectando...' : estadoBackend === 'conflicto' ? 'Conflicto de datos' : 'Modo local'}
           </span>
+          <span className="hidden max-w-40 truncate text-sm font-medium text-text-secondary md:inline" title={usuario}>{usuario}</span>
           <button
             type="button"
             onClick={onCerrarSesion}
             title="Cerrar sesión"
             aria-label="Cerrar sesión"
-            className="inline-flex items-center gap-2 rounded-lg border border-[#dce7e2] px-3 py-2 text-sm font-semibold text-[#526760] transition hover:border-[#c5d6ce] hover:bg-[#f4f8f6] hover:text-[#19332c]"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#e5ddec] px-3 py-2 text-sm font-semibold text-[#5e536a] transition hover:border-[#cfc2dc] hover:bg-[#f7f4fa] hover:text-[#2d2638]"
           >
             <LogOut size={17} aria-hidden="true" />
             <span className="hidden sm:inline">Salir</span>

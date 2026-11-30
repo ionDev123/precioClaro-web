@@ -1,54 +1,93 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Navbar from './Navbar';
 import Sidebar from './Sidebar';
 import InicioSesion from '../pages/InicioSesion';
-
-const CLAVE_SESION = 'precio-claro-sesion-local';
+import { BaseDatosProvider } from '../data/BaseDatosContext';
 
 function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sesionActiva, setSesionActiva] = useState(
-    () => sessionStorage.getItem(CLAVE_SESION) === 'activa',
-  );
+  const [estadoSesion, setEstadoSesion] = useState<'comprobando' | 'anonima' | 'activa'>('comprobando');
+  const [usuario, setUsuario] = useState('');
+  const [rol, setRol] = useState<'owner' | 'staff'>('staff');
+  const [aviso, setAviso] = useState('');
 
-  const iniciarSesion = () => {
-    const usuario = sessionStorage.getItem('precio-claro-usuario') ?? 'usuario-demo';
-    const eventos = JSON.parse(localStorage.getItem('precio-claro-accesos') ?? '[]') as Array<Record<string, string>>;
-    eventos.push({ usuario, evento: 'ingreso', navegador: navigator.userAgent, fecha: new Date().toISOString(), ip: 'No disponible en frontend' });
-    localStorage.setItem('precio-claro-accesos', JSON.stringify(eventos));
-    sessionStorage.setItem(CLAVE_SESION, 'activa');
-    setSesionActiva(true);
+  useEffect(() => {
+    let activa = true;
+    void fetch('/api/auth/session', { credentials: 'same-origin' })
+      .then(async (respuesta) => {
+        if (!respuesta.ok) throw new Error('No se pudo consultar la sesión.');
+        return await respuesta.json() as { authenticated: boolean; user?: { email: string; role: 'owner' | 'staff' } };
+      })
+      .then((sesion) => {
+        if (!activa) return;
+        setUsuario(sesion.user?.email ?? '');
+        setRol(sesion.user?.role ?? 'staff');
+        setEstadoSesion(sesion.authenticated ? 'activa' : 'anonima');
+      })
+      .catch(() => { if (activa) setEstadoSesion('anonima'); });
+    return () => { activa = false; };
+  }, []);
+
+  useEffect(() => {
+    const cerrarSesionExpirada = () => {
+      setUsuario('');
+      setRol('staff');
+      setEstadoSesion('anonima');
+    };
+    window.addEventListener('precio-claro-sesion-expirada', cerrarSesionExpirada);
+    return () => window.removeEventListener('precio-claro-sesion-expirada', cerrarSesionExpirada);
+  }, []);
+
+  useEffect(() => {
+    const mostrarConflicto = () => setAviso('Otra sesión guardó cambios primero. Recarga la página para usar la versión más reciente antes de continuar.');
+    window.addEventListener('precio-claro-conflicto-datos', mostrarConflicto);
+    return () => window.removeEventListener('precio-claro-conflicto-datos', mostrarConflicto);
+  }, []);
+
+  const iniciarSesion = async (correo: string, contrasena: string) => {
+    const respuesta = await fetch('/api/auth/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: correo, password: contrasena }),
+    });
+    const resultado = await respuesta.json() as { user?: { email: string; role: 'owner' | 'staff' }; error?: string };
+    if (!respuesta.ok || !resultado.user) throw new Error(resultado.error ?? 'No se pudo iniciar sesión.');
+    setUsuario(resultado.user.email);
+    setRol(resultado.user.role);
+    setEstadoSesion('activa');
   };
 
-  const cerrarSesion = () => {
-    const usuario = sessionStorage.getItem('precio-claro-usuario') ?? 'usuario-demo';
-    const eventos = JSON.parse(localStorage.getItem('precio-claro-accesos') ?? '[]') as Array<Record<string, string>>;
-    eventos.push({ usuario, evento: 'salida', navegador: navigator.userAgent, fecha: new Date().toISOString(), ip: 'No disponible en frontend' });
-    localStorage.setItem('precio-claro-accesos', JSON.stringify(eventos));
-    sessionStorage.removeItem(CLAVE_SESION);
-    setSesionActiva(false);
+  const cerrarSesion = async () => {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
+    setUsuario('');
+    setRol('staff');
+    setEstadoSesion('anonima');
   };
 
-  if (!sesionActiva) {
-    return <InicioSesion onIniciarSesion={iniciarSesion} />;
-  }
+  if (estadoSesion === 'comprobando') return <main className="flex min-h-screen items-center justify-center bg-dark-bg text-text-secondary">Verificando sesión...</main>;
+  if (estadoSesion === 'anonima') return <InicioSesion onIniciarSesion={iniciarSesion} />;
 
   return (
-    <div className="min-h-screen bg-[#f3f6f4]">
-      <Navbar
-        onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-        onCerrarSesion={cerrarSesion}
-      />
+    <BaseDatosProvider>
+      <div className="min-h-screen bg-dark-bg">
+        <Navbar
+          usuario={usuario}
+          onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+          onCerrarSesion={() => { void cerrarSesion(); }}
+        />
 
-      <div className="flex">
-        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        <div className="flex">
+          <Sidebar rol={rol} isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-        <main className="min-w-0 flex-1 p-4 md:p-7">
-          <Outlet />
-        </main>
+          <main className="min-w-0 flex-1 p-4 md:p-7">
+            {aviso && <p role="alert" className="mx-auto mb-4 max-w-6xl rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">{aviso}</p>}
+            <Outlet />
+          </main>
+        </div>
       </div>
-    </div>
+    </BaseDatosProvider>
   );
 }
 

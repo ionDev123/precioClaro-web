@@ -84,10 +84,17 @@ function ProductoCard({ producto }: ProductoCardProps) {
             </div>
           </div>
 
-          <div className="mt-3 grid gap-2 border-t border-dark-border pt-3 text-xs text-text-secondary">
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-dark-border pt-3 text-xs text-text-secondary">
             <span className="inline-flex items-center gap-2">
               <CalendarDays size={15} className="shrink-0" aria-hidden="true" />
               <span>{textoVencimiento}</span>
+            </span>
+            <span className="text-right">
+              <span className="text-text-muted">Stock </span>
+              <strong className={(producto.stock ?? 0) <= (producto.stockMinimo ?? 0) ? 'text-rose-600' : 'text-text-primary'}>
+                {producto.stock ?? 0}
+              </strong>
+              <span className="text-text-muted"> / mín. {producto.stockMinimo ?? 0}</span>
             </span>
             <span className="flex items-center justify-between gap-2 text-text-muted">
               <span>Costo</span>

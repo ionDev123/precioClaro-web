@@ -8,25 +8,25 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: '#16745E',
-        'primary-dark': '#105D4B',
-        'primary-light': '#2B9277',
-        secondary: '#D68A27',
-        surface: '#F5F8F6',
-        border: '#DCE7E2',
+        primary: '#7046A6',
+        'primary-dark': '#573883',
+        'primary-light': '#9273BF',
+        secondary: '#C08B4E',
+        surface: '#F3EFF8',
+        border: '#E5DDEC',
         
         dark: {
-          bg: '#F3F6F4',
+          bg: '#F7F5FA',
           card: '#FFFFFF',
-          surface: '#F5F8F6',
-          border: '#DCE7E2',
-          hover: '#EAF2EE',
+          surface: '#F3EFF8',
+          border: '#E5DDEC',
+          hover: '#F0EAF6',
         },
         
         text: {
-          primary: '#19332C',
-          secondary: '#526760',
-          muted: '#7B8D86',
+          primary: '#2D2638',
+          secondary: '#5E536A',
+          muted: '#81758E',
         },
         
         alert: {
@@ -39,8 +39,8 @@ export default {
         sans: ['Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        'card': '0 2px 8px rgba(25, 51, 44, 0.06)',
-        'card-hover': '0 10px 24px rgba(25, 51, 44, 0.12)',
+        'card': '0 2px 8px rgba(58, 38, 78, 0.06)',
+        'card-hover': '0 10px 24px rgba(58, 38, 78, 0.12)',
       },
     },
   },

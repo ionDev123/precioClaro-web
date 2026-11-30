@@ -549,7 +549,7 @@ function Reportes() {
         <div className="overflow-hidden rounded-lg border border-dark-border bg-white">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left text-sm">
-              <thead className="bg-[#f7faf8] text-xs uppercase text-text-muted">
+              <thead className="bg-[#f7f4fa] text-xs uppercase text-text-muted">
                 <tr>{reporte.columnas.map((columna) => <th key={columna} scope="col" className="whitespace-nowrap border-b border-dark-border px-4 py-3 font-bold">{columna}</th>)}</tr>
               </thead>
               <tbody>

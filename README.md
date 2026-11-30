@@ -1,33 +1,42 @@
-# React + TypeScript + Vite
+# Precio Claro Web
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Cliente React/Vite para Precio Claro. El backend NestJS es un servicio independiente en `../precioclaro-api`.
 
-Currently, two official plugins are available:
+## Requisitos
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js 24 o superior.
+- pnpm.
+- La API NestJS disponible en `http://127.0.0.1:3001` durante desarrollo.
 
-## React Compiler
+## Desarrollo
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Terminal 1, iniciar el backend. Sigue primero los pasos del README de `precioclaro-api` para levantar PostgreSQL y crear la cuenta propietaria.
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+cd ../precioclaro-api
+pnpm start:dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
-# precioClaro2
+Terminal 2, iniciar la web:
+
+```bash
+pnpm install
+pnpm dev
+```
+
+La aplicación queda en `http://localhost:5173`. Vite reenvía `/api` al servidor Nest configurado en `API_PROXY_TARGET` (por defecto `http://127.0.0.1:3001`). No hay API ni almacenamiento de servidor en este proyecto frontend.
+
+## Producción
+
+El frontend se compila por separado con:
+
+```bash
+pnpm build
+```
+
+Sirve `dist/` desde el proveedor web elegido y configura el reverse proxy para reenviar `/api/*` a la API NestJS. Ambos deben exponerse bajo el mismo origen HTTPS para que funcione la cookie de sesión.
+
+## Guías
+
+- [Tutorial de presentación](./GUIA_PRESENTACION.md)
+- [Backend NestJS y despliegue](../precioclaro-api/README.md)

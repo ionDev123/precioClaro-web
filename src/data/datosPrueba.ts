@@ -6,6 +6,8 @@ export interface Producto {
   precio: number;
   costoPromedio: number;
   margen: number;
+  stock: number;
+  stockMinimo: number;
   tieneVencimiento: boolean;
   fechaVencimiento: string | null;
   diasParaVencer: number | null;
@@ -36,7 +38,10 @@ export interface Compra {
   numeroLote: string;
   fechaCompra: string;
   fechaVencimiento: string | null;
+  cantidad: number;
   costoUnitario: number;
+  costoTotal: number;
+  numeroFactura: string;
   proveedor: string;
 }
 
@@ -58,6 +63,8 @@ export const productos: Producto[] = [
     precio: 2.50,
     costoPromedio: 1.85,
     margen: 26,
+    stock: 100,
+    stockMinimo: 20,
     tieneVencimiento: false,
     fechaVencimiento: null,
     diasParaVencer: null,
@@ -74,6 +81,8 @@ export const productos: Producto[] = [
     precio: 3.80,
     costoPromedio: 2.85,
     margen: 25,
+    stock: 50,
+    stockMinimo: 10,
     tieneVencimiento: true,
     fechaVencimiento: "2026-09-20",
     diasParaVencer: 3,
@@ -90,6 +99,8 @@ export const productos: Producto[] = [
     precio: 8.20,
     costoPromedio: 6.97,
     margen: 15,
+    stock: 30,
+    stockMinimo: 5,
     tieneVencimiento: true,
     fechaVencimiento: "2026-09-27",
     diasParaVencer: 10,
@@ -106,6 +117,8 @@ export const productos: Producto[] = [
     precio: 4.10,
     costoPromedio: 2.87,
     margen: 30,
+    stock: 80,
+    stockMinimo: 15,
     tieneVencimiento: false,
     fechaVencimiento: null,
     diasParaVencer: null,
@@ -122,6 +135,8 @@ export const productos: Producto[] = [
     precio: 2.80,
     costoPromedio: 1.96,
     margen: 30,
+    stock: 60,
+    stockMinimo: 12,
     tieneVencimiento: true,
     fechaVencimiento: "2026-10-07",
     diasParaVencer: 20,
@@ -171,7 +186,10 @@ export const compras: Compra[] = [
     numeroLote: "LOTE-00001",
     fechaCompra: "2026-06-15",
     fechaVencimiento: null,
+    cantidad: 10,
     costoUnitario: 1.80,
+    costoTotal: 18.00,
+    numeroFactura: "FAC-00001",
     proveedor: "Distribuidora Alimenticia"
   },
   {
@@ -180,7 +198,10 @@ export const compras: Compra[] = [
     numeroLote: "LOTE-00002",
     fechaCompra: "2026-07-10",
     fechaVencimiento: null,
+    cantidad: 5,
     costoUnitario: 1.90,
+    costoTotal: 9.50,
+    numeroFactura: "FAC-00002",
     proveedor: "Distribuidora Alimenticia"
   }
 ];

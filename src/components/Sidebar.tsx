@@ -8,11 +8,14 @@ import {
   Tag,
   FileText,
   Save,
-  BarChart3
-  ,ClipboardList
+  BarChart3,
+  ClipboardList,
+  ShieldCheck,
 } from 'lucide-react';
+import { useBaseDatos } from '../data/baseDatosStore';
 
 interface SidebarProps {
+  rol: 'owner' | 'staff';
   isOpen: boolean;
   onClose: () => void;
 }
@@ -26,12 +29,15 @@ const menuItems = [
   { path: '/etiquetas', label: 'Etiquetas', icon: FileText },
   { path: '/respaldo', label: 'Respaldo', icon: Save },
   { path: '/reportes', label: 'Reportes', icon: BarChart3 },
+  { path: '/usuarios', label: 'Usuarios', icon: ShieldCheck, ownerOnly: true },
   { path: '/bitacora', label: 'Bitácora de acceso', icon: ClipboardList },
   { path: '/guia', label: 'Guía de Uso', icon: BookOpen },
 ];
 
-function Sidebar({ isOpen, onClose }: SidebarProps) {
+function Sidebar({ rol, isOpen, onClose }: SidebarProps) {
   const location = useLocation();
+  const { estadoBackend } = useBaseDatos();
+  const visibleItems = menuItems.filter((item) => !item.ownerOnly || rol === 'owner');
 
   return (
     <>
@@ -44,19 +50,19 @@ function Sidebar({ isOpen, onClose }: SidebarProps) {
 
       <aside
         className={`
-          fixed top-0 left-0 z-50 h-full w-64 border-r border-[#dce7e2] bg-white
+          fixed top-0 left-0 z-50 h-full w-64 border-r border-[#e5ddec] bg-white
           transform transition-transform duration-300
           ${isOpen ? 'translate-x-0' : '-translate-x-full'}
           md:translate-x-0 md:static md:z-0
         `}
       >
         <div className="border-b border-[#e7eeea] px-5 py-5">
-          <p className="text-[11px] font-bold uppercase text-[#82928b]">Espacio de trabajo</p>
-          <h2 className="mt-1 text-sm font-bold text-[#29443b]">Mi tienda</h2>
+          <p className="text-[11px] font-bold uppercase text-[#81758e]">Espacio de trabajo</p>
+          <h2 className="mt-1 text-sm font-bold text-[#40374d]">Mi tienda</h2>
         </div>
 
         <nav aria-label="Navegación principal" className="p-3">
-          {menuItems.map((item) => {
+          {visibleItems.map((item) => {
             const Icon = item.icon;
             const isActive = item.path === '/'
               ? location.pathname === '/'
@@ -70,8 +76,8 @@ function Sidebar({ isOpen, onClose }: SidebarProps) {
                 className={`
                   mb-1 flex items-center gap-3 rounded-lg px-4 py-3 transition-colors
                   ${isActive
-                    ? 'bg-[#e7f3ee] font-semibold text-[#126b55]'
-                    : 'text-[#586d64] hover:bg-[#f2f6f4] hover:text-[#19332c]'
+                    ? 'bg-[#f0eaf6] font-semibold text-[#573883]'
+                    : 'text-[#5e536a] hover:bg-[#f7f4fa] hover:text-[#2d2638]'
                   }
                 `}
               >
@@ -82,9 +88,12 @@ function Sidebar({ isOpen, onClose }: SidebarProps) {
           })}
         </nav>
 
-        <div className="absolute inset-x-3 bottom-4 rounded-lg border border-[#e1ebe6] bg-[#f7faf8] p-3">
-          <p className="text-xs font-semibold text-[#29443b]">Precio Claro</p>
-          <p className="mt-1 text-[11px] text-[#788981]">Datos guardados en este dispositivo</p>
+        <div className="absolute inset-x-3 bottom-4 rounded-lg border border-[#e5ddec] bg-[#f7f4fa] p-3">
+          <p className="text-xs font-semibold text-[#40374d]">Precio Claro</p>
+          <p className="mt-1 flex items-center gap-1.5 text-[11px] text-[#81758e]">
+            <span className={`h-2 w-2 rounded-full ${estadoBackend === 'conectado' ? 'bg-emerald-500' : estadoBackend === 'conectando' ? 'animate-pulse bg-amber-500' : 'bg-rose-500'}`} aria-hidden="true" />
+            {estadoBackend === 'conectado' ? 'Base de datos conectada' : estadoBackend === 'conectando' ? 'Conectando base de datos' : estadoBackend === 'conflicto' ? 'Conflicto · recarga necesaria' : 'Modo local · API no disponible'}
+          </p>
         </div>
       </aside>
     </>

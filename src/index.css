@@ -15,8 +15,8 @@ html, body, #root {
 
 body {
   font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
-  background-color: #F3F6F4;
-  color: #19332C;
+  background-color: #F7F5FA;
+  color: #2D2638;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -26,16 +26,16 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #F3F6F4;
+  background: #F7F5FA;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #B8C9C1;
+  background: #CFC2DC;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #16745E;
+  background: #7046A6;
 }
 
 @layer components {
@@ -88,11 +88,23 @@ body {
     inset: 0;
     width: 100%;
     padding: 0;
-    color: #19332c;
+    color: #2D2638;
     background: white;
   }
 
   .no-print {
     display: none !important;
+  }
+
+  .print-area .no-print,
+  .no-print {
+    display: none !important;
+  }
+
+  .print-area {
+    position: static !important;
+    width: 100% !important;
+    border: 0 !important;
+    box-shadow: none !important;
   }
 }

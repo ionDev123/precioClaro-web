@@ -13,14 +13,17 @@ import Etiquetas from './pages/Etiquetas';
 import Respaldo from './pages/Respaldo';
 import Reportes from './pages/Reportes';
 import Bitacora from './pages/Bitacora';
-import { BaseDatosProvider } from './data/BaseDatosContext';
+import Usuarios from './pages/Usuarios';
+import RecuperarContrasena from './pages/RecuperarContrasena';
+import RestablecerContrasena from './pages/RestablecerContrasena';
 
 function App() {
   return (
-    <BaseDatosProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Layout />}>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/recuperar-contrasena" element={<RecuperarContrasena />} />
+        <Route path="/restablecer-contrasena" element={<RestablecerContrasena />} />
+        <Route path="/" element={<Layout />}>
           <Route index element={<Productos />} />
           <Route path="productos" element={<Productos />} />
           <Route path="productos/:id" element={<ProductoDetalle />} />
@@ -34,11 +37,11 @@ function App() {
           <Route path="etiquetas" element={<Etiquetas />} />
           <Route path="respaldo" element={<Respaldo />} />
           <Route path="reportes" element={<Reportes />} />
+          <Route path="usuarios" element={<Usuarios />} />
           <Route path="bitacora" element={<Bitacora />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </BaseDatosProvider>
+        </Route>
+      </Routes>
+    </BrowserRouter>
   );
 }
 

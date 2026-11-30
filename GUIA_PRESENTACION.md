@@ -2,29 +2,33 @@
 
 ## Objetivo del prototipo
 
-Precio Claro ayuda a una tienda a consultar productos, controlar fechas de vencimiento, registrar compras y revisar precios. Los datos se guardan en el navegador del dispositivo donde se ejecuta la aplicación.
+Precio Claro ayuda a una tienda a consultar productos, controlar fechas de vencimiento, registrar compras y revisar precios. El frontend React se conecta a un backend NestJS separado, que guarda las colecciones en PostgreSQL; el navegador mantiene una copia local para recuperación.
 
-> Esta versión es un prototipo local. No sincroniza datos entre dispositivos ni tiene autenticación de servidor.
+> Esta es una configuración de desarrollo de instancia única. NestJS verifica las credenciales y mantiene sesiones de servidor; para producción pública se deben desplegar frontend y API bajo HTTPS y definir la cuenta propietaria por secretos.
 
 ## Preparación antes de presentar
 
-1. Abre una terminal en la carpeta `precioclaro-web`.
-2. Instala dependencias si es la primera ejecución:
+1. En `precioclaro-api`, copia `.env.example` a `.env`, instala dependencias y configura valores locales propios; no compartas ese archivo.
+2. Inicia PostgreSQL y Mailpit desde `precioclaro-api`:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres mailpit
+   pnpm install
+   pnpm prisma:migrate:deploy
+   pnpm start:dev
+   ```
+
+3. En una segunda terminal, desde `precioclaro-web`, inicia Vite:
 
    ```bash
    pnpm install
-   ```
-
-3. Inicia la aplicación:
-
-   ```bash
    pnpm dev
    ```
 
-4. Abre la dirección local que indique Vite, normalmente `http://localhost:5173`.
-5. Ingresa un correo con formato válido y una contraseña de al menos 8 caracteres; completa el CAPTCHA de demostración. El formulario no valida una cuenta real.
-6. En **Respaldo**, exporta un JSON antes de la presentación si necesitas conservar datos previos.
-7. Revisa los vencimientos de ejemplo: las fechas actuales del conjunto inicial ya están en el pasado. Para mostrar casos realistas, usa productos de demostración con fechas adecuadas o actualiza los datos semilla antes de la sesión.
+4. Abre `http://localhost:5173`.
+5. Inicia sesión con el correo y contraseña configurados para el propietario.
+6. Confirma que la barra superior indique **PostgreSQL conectada**.
+7. Para revisar mensajes locales, abre `http://localhost:8025`.
 
 ## Guion sugerido de demostración
 
@@ -80,7 +84,19 @@ Aplica búsqueda, categoría, proveedor, estado o período cuando estén disponi
 
 - **Respaldo:** exporta o importa la base de datos local en JSON. **Restablecer datos de demostración** reemplaza los datos actuales, previa confirmación.
 - **Bitácora de acceso:** muestra entradas y salidas registradas en este navegador. No es un registro de auditoría seguro ni obtiene la IP real.
-- **Ofertas** y **Etiquetas:** muestran vistas previas basadas en los productos disponibles. Algunas acciones visibles, como compartir o descargar, siguen siendo demostrativas.
+- **Ofertas:** genera una vista previa configurable y permite descargarla como PNG o compartirla desde el navegador.
+- **Etiquetas:** están diseñadas para impresoras térmicas. El formato pequeño mide exactamente **16 × 22 mm**. El PDF A4 es una alternativa auxiliar para revisión o impresoras convencionales.
+
+### 8. Usuarios y recuperación
+
+1. Inicia sesión como propietario y abre **Usuarios** en el menú.
+2. Invita una cuenta personal y selecciona `Personal` o `Propietario`.
+3. Abre `http://localhost:8025`, busca el correo enviado y pulsa el enlace de activación.
+4. Elige una contraseña de al menos 12 caracteres. El enlace se consume una sola vez y queda vencido después.
+5. Cierra la sesión del propietario, abre el correo de recuperación desde **¿Olvidaste tu contraseña?** y usa el nuevo enlace de restablecimiento.
+6. Verifica que una cuenta `Personal` puede iniciar sesión pero no abre ni modifica **Usuarios**.
+
+Para producción, reemplaza Mailpit por SMTP real y configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` y el dominio público en `APP_ORIGIN`.
 
 ## Flujo resumido para la persona usuaria
 
@@ -105,8 +121,8 @@ Prioridad alta:
 1. **Datos de demo preparados:** mover las fechas de vencimiento semilla a fechas actuales/futuras y crear un escenario corto con productos normales, próximos y urgentes.
 2. **Completar compra e inventario:** añadir cantidad por lote, costo extendido y stock; actualmente no se puede calcular inversión ni existencia real.
 3. **Cerrar el flujo de alta:** convertir la ruta **Nuevo Producto** en el formulario funcional o quitarla para que no compita con el botón **+**.
-4. **Persistencia central:** sustituir el almacenamiento del navegador por backend y base de datos para compartir datos entre usuarios y dispositivos.
-5. **Autenticación real:** cuentas, contraseñas seguras, roles y autorización en servidor. El acceso actual solo valida formato, longitud y CAPTCHA local.
+4. **Despliegue gestionado:** PostgreSQL y NestJS ya están separados del frontend; falta desplegarlos con HTTPS, secretos administrados, copias de seguridad y monitoreo.
+5. **Autorización de negocio:** la sesión ya la valida el servidor, pero falta gestión de usuarios/roles, permisos por recurso y aislamiento por tienda.
 
 Siguiente prioridad:
 
@@ -117,6 +133,6 @@ Siguiente prioridad:
 
 ## Notas para quien presenta
 
-- Evita describir el prototipo como un sistema multiusuario o como inventario con stock: esas capacidades requieren cantidad por lote y backend.
+- Evita describir el prototipo como inventario con stock: esa capacidad requiere registrar cantidad por lote. El backend Nest autentica sesiones, pero la interfaz todavía no administra múltiples usuarios ni tiendas.
 - Si la presentación es importante, exporta un respaldo y ensaya el CAPTCHA antes de recibir al público.
-- No uses información real de clientes ni contraseñas reales en esta versión.
+- No uses información real de clientes en la instancia de desarrollo ni reutilices contraseñas personales.
