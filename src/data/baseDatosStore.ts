@@ -23,11 +23,16 @@ export interface BaseDatos {
   productosArchivados: number[];
 }
 
+export type EstadoBackend = 'conectando' | 'conectado' | 'sincronizando' | 'sin-conexion' | 'conflicto';
+
 export interface ContextoBaseDatos {
   baseDatos: BaseDatos;
-  estadoBackend: 'conectando' | 'conectado' | 'sin-conexion' | 'conflicto';
+  estadoBackend: EstadoBackend;
+  revisionLocal: number;
+  revisionRemota: number | null;
   actualizarBaseDatos: (siguiente: BaseDatos | ((actual: BaseDatos) => BaseDatos)) => void;
   restablecerBaseDatos: () => void;
+  recargarDatosRemotos: () => Promise<void>;
 }
 
 export const Contexto = createContext<ContextoBaseDatos | null>(null);

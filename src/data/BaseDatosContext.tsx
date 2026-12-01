@@ -7,7 +7,7 @@ import {
   proveedores as proveedoresIniciales,
   type Producto,
 } from './datosPrueba';
-import { Contexto, type BaseDatos } from './baseDatosStore';
+import { Contexto, type BaseDatos, type EstadoBackend } from './baseDatosStore';
 
 const CLAVE_BASE_DATOS = 'precio-claro-base-datos-v1';
 
@@ -55,20 +55,60 @@ function cargarBaseDatos(): BaseDatos {
 
 export function BaseDatosProvider({ children }: { children: ReactNode }) {
   const [baseDatos, setBaseDatos] = useState<BaseDatos>(cargarBaseDatos);
-  const [estadoBackend, setEstadoBackend] = useState<'conectando' | 'conectado' | 'sin-conexion' | 'conflicto'>('conectando');
+  const [estadoBackend, setEstadoBackend] = useState<EstadoBackend>('conectando');
+  const [revisionLocal, setRevisionLocal] = useState(0);
+  const [revisionRemota, setRevisionRemota] = useState<number | null>(null);
   const [sincronizacionLista, setSincronizacionLista] = useState(false);
   const revisionRef = useRef(0);
   const snapshotGuardadoRef = useRef('');
   const colaSincronizacionRef = useRef(Promise.resolve());
 
+  const recargarDatosRemotos = async () => {
+    setEstadoBackend('conectando');
+    try {
+      const respuesta = await fetch('/api/data', { credentials: 'same-origin' });
+      if (!respuesta.ok) throw new Error('No se pudo leer la base de datos del servidor.');
+      const remoto = await respuesta.json() as { initialized: boolean; revision: number; data: BaseDatos };
+      revisionRef.current = remoto.revision;
+      setRevisionLocal(remoto.revision);
+      setRevisionRemota(remoto.revision);
+
+      if (remoto.initialized) {
+        snapshotGuardadoRef.current = JSON.stringify(remoto.data);
+        setBaseDatos(remoto.data);
+        setEstadoBackend('conectado');
+        try {
+          localStorage.setItem(CLAVE_BASE_DATOS, JSON.stringify(remoto.data));
+        } catch (error) {
+          console.error('No se pudo actualizar la caché local.', error);
+        }
+      } else {
+        setEstadoBackend('sin-conexion');
+      }
+    } catch (error) {
+      console.warn('No se pudieron recargar los datos remotos:', error);
+      setEstadoBackend('sin-conexion');
+    }
+  };
+
+  useEffect(() => {
+    const solicitarRecarga = () => { void recargarDatosRemotos(); };
+    window.addEventListener('precio-claro-recargar-datos', solicitarRecarga);
+    return () => window.removeEventListener('precio-claro-recargar-datos', solicitarRecarga);
+  }, []);
+
   useEffect(() => {
     let activo = true;
     const conectar = async () => {
       try {
-        const respuesta = await fetch('/api/data');
+        const respuesta = await fetch('/api/data', { credentials: 'same-origin' });
         if (!respuesta.ok) throw new Error('No se pudo leer la base de datos del servidor.');
         const remoto = await respuesta.json() as { initialized: boolean; revision: number; data: BaseDatos };
         if (!activo) return;
+
+        revisionRef.current = remoto.revision;
+        setRevisionLocal(remoto.revision);
+        setRevisionRemota(remoto.revision);
 
         if (remoto.initialized) {
           revisionRef.current = remoto.revision;
@@ -85,6 +125,8 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
           if (!guardado.ok) throw new Error('No se pudieron guardar los datos iniciales.');
           const resultado = await guardado.json() as { revision: number };
           revisionRef.current = resultado.revision;
+          setRevisionLocal(resultado.revision);
+          setRevisionRemota(resultado.revision);
           snapshotGuardadoRef.current = JSON.stringify(inicial);
           setBaseDatos(inicial);
         }
@@ -112,8 +154,11 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
     }
 
     const snapshot = JSON.stringify(baseDatos);
+    if (estadoBackend === 'conflicto' || estadoBackend === 'sincronizando') return;
     if (estadoBackend !== 'conectado' || snapshot === snapshotGuardadoRef.current) return;
+
     colaSincronizacionRef.current = colaSincronizacionRef.current.then(async () => {
+      setEstadoBackend('sincronizando');
       const respuesta = await fetch('/api/data', {
         method: 'PUT',
         credentials: 'same-origin',
@@ -125,29 +170,59 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
         throw new Error('La sesión expiró. Vuelve a iniciar sesión.');
       }
       if (respuesta.status === 409) {
-        window.dispatchEvent(new Event('precio-claro-conflicto-datos'));
+        let remota = revisionRef.current;
+        try {
+          const detalle = await respuesta.json() as { revision?: number };
+          if (typeof detalle.revision === 'number') remota = detalle.revision;
+        } catch {
+          // Se conservará la revisión conocida hasta que el usuario recargue.
+        }
+        setRevisionRemota(remota);
         setEstadoBackend('conflicto');
+        window.dispatchEvent(new CustomEvent('precio-claro-conflicto-datos', {
+          detail: { revisionLocal: revisionRef.current, revisionRemota: remota },
+        }));
         return;
       }
       if (!respuesta.ok) throw new Error('No se pudo sincronizar la base de datos.');
       const resultado = await respuesta.json() as { revision: number };
       revisionRef.current = resultado.revision;
+      setRevisionLocal(resultado.revision);
+      setRevisionRemota(resultado.revision);
       snapshotGuardadoRef.current = snapshot;
+      setEstadoBackend('conectado');
     }).catch((error: unknown) => {
-      console.error('No se pudo sincronizar con SQLite:', error);
+      console.error('No se pudo sincronizar con PostgreSQL:', error);
       if (!(error instanceof Error && error.message.includes('sesión expiró'))) setEstadoBackend('sin-conexion');
     });
     return undefined;
   }, [baseDatos, estadoBackend, sincronizacionLista]);
 
   const actualizarBaseDatos = (siguiente: BaseDatos | ((actual: BaseDatos) => BaseDatos)) => {
+    if (estadoBackend === 'conflicto') {
+      window.dispatchEvent(new CustomEvent('precio-claro-conflicto-datos', {
+        detail: { revisionLocal: revisionRef.current, revisionRemota: revisionRemota },
+      }));
+      return;
+    }
     setBaseDatos((actual) => typeof siguiente === 'function' ? siguiente(actual) : siguiente);
   };
 
-  const restablecerBaseDatos = () => actualizarBaseDatos(datosIniciales);
+  const restablecerBaseDatos = () => {
+    if (estadoBackend === 'conflicto') return;
+    actualizarBaseDatos(datosIniciales);
+  };
 
   return (
-    <Contexto.Provider value={{ baseDatos, estadoBackend, actualizarBaseDatos, restablecerBaseDatos }}>
+    <Contexto.Provider value={{
+      baseDatos,
+      estadoBackend,
+      revisionLocal,
+      revisionRemota,
+      actualizarBaseDatos,
+      restablecerBaseDatos,
+      recargarDatosRemotos,
+    }}>
       {children}
     </Contexto.Provider>
   );

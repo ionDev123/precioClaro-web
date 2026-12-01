@@ -41,7 +41,14 @@ function Layout() {
   }, []);
 
   useEffect(() => {
-    const mostrarConflicto = () => setAviso('Otra sesión guardó cambios primero. Recarga la página para usar la versión más reciente antes de continuar.');
+    const mostrarConflicto = (evento: Event) => {
+      const detalle = (evento as CustomEvent<{ revisionLocal?: number; revisionRemota?: number }>).detail;
+      const local = detalle?.revisionLocal;
+      const remota = detalle?.revisionRemota;
+      setAviso(
+        `Otra sesión guardó cambios primero${typeof local === 'number' && typeof remota === 'number' ? ` (local ${local}, remota ${remota})` : ''}. Recarga la versión remota antes de continuar.`,
+      );
+    };
     window.addEventListener('precio-claro-conflicto-datos', mostrarConflicto);
     return () => window.removeEventListener('precio-claro-conflicto-datos', mostrarConflicto);
   }, []);
@@ -84,7 +91,20 @@ function Layout() {
           <Sidebar rol={rol} isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
           <main className="min-w-0 flex-1 p-4 md:p-7">
-            {aviso && <p role="alert" className="mx-auto mb-4 max-w-6xl rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">{aviso}</p>}
+            {aviso && (
+              <div role="alert" className="mx-auto mb-4 flex max-w-6xl items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                <p>{aviso}</p>
+                {estadoSesion === 'activa' && (
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new Event('precio-claro-recargar-datos'))}
+                    className="shrink-0 rounded-md border border-amber-400 px-3 py-1.5 font-semibold hover:bg-amber-100"
+                  >
+                    Recargar datos
+                  </button>
+                )}
+              </div>
+            )}
             <Outlet />
           </main>
         </div>
