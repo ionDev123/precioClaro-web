@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { Search, Plus, Save, X, ImagePlus, Pencil, Archive, ArchiveRestore } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Search, Plus, Save, X, ImagePlus, Pencil, Archive, ArchiveRestore, Printer, Minus, FileText } from "lucide-react";
 import ProductoCard from "../components/ProductoCard";
 import {
     categorias,
@@ -69,6 +70,9 @@ function Productos() {
     const [filtro, setFiltro] = useState("todos");
     const [mostrarArchivados, setMostrarArchivados] = useState(false);
     const [modalAbierto, setModalAbierto] = useState(false);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [ticketAbierto, setTicketAbierto] = useState(false);
+    const [cantidadesTicket, setCantidadesTicket] = useState<Record<number, number>>({});
     const [formulario, setFormulario] = useState<FormularioProducto>(formularioInicial);
     const [productoEditadoId, setProductoEditadoId] = useState<number | null>(null);
 
@@ -102,6 +106,70 @@ function Productos() {
                 ? actual.productosArchivados.filter((productoId) => productoId !== id)
                 : [...actual.productosArchivados, id],
         }));
+    };
+
+    const cambiarCantidadTicket = (id: number, cantidad: number) => {
+        setCantidadesTicket((actual) => {
+            if (cantidad <= 0) {
+                const siguiente = { ...actual };
+                delete siguiente[id];
+                return siguiente;
+            }
+            return { ...actual, [id]: Math.floor(cantidad) };
+        });
+    };
+
+    const imprimirTicket = async () => {
+        const lineas = productosRegistrados
+            .filter((producto) => cantidadesTicket[producto.id] > 0)
+            .map((producto) => ({ producto, cantidad: cantidadesTicket[producto.id] }));
+        if (!lineas.length) return;
+
+        const total = lineas.reduce((suma, linea) => suma + linea.producto.precio * linea.cantidad, 0);
+        const alto = Math.max(100, 72 + lineas.length * 11);
+        const { jsPDF } = await import("jspdf");
+        const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: [80, alto] });
+        const ancho = 80;
+        let y = 10;
+
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(14);
+        pdf.text("PRECIO CLARO", ancho / 2, y, { align: "center" });
+        y += 7;
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(9);
+        pdf.text("LISTADO DE PRODUCTOS", ancho / 2, y, { align: "center" });
+        y += 6;
+        pdf.text(new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeStyle: "short" }).format(new Date()), ancho / 2, y, { align: "center" });
+        y += 5;
+        pdf.setLineWidth(0.3);
+        pdf.line(5, y, 75, y);
+        y += 6;
+
+        for (const { producto, cantidad } of lineas) {
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(9);
+            const nombre = pdf.splitTextToSize(producto.nombre, 68) as string[];
+            pdf.text(nombre, 5, y);
+            y += nombre.length * 4;
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(8);
+            pdf.text(`${cantidad} x Bs. ${producto.precio.toFixed(2)}`, 5, y);
+            pdf.text(`Bs. ${(producto.precio * cantidad).toFixed(2)}`, 75, y, { align: "right" });
+            y += 6;
+        }
+
+        pdf.line(5, y, 75, y);
+        y += 7;
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(11);
+        pdf.text("TOTAL", 5, y);
+        pdf.text(`Bs. ${total.toFixed(2)}`, 75, y, { align: "right" });
+        y += 8;
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(8);
+        pdf.text(`${lineas.length} productos · ${lineas.reduce((suma, linea) => suma + linea.cantidad, 0)} unidades`, ancho / 2, y, { align: "center" });
+        pdf.save(`listado-productos-${new Date().toISOString().slice(0, 10)}.pdf`);
     };
 
     const registrarProducto = (event: FormEvent<HTMLFormElement>) => {
@@ -177,11 +245,19 @@ function Productos() {
         setModalAbierto(false);
     };
 
+    useEffect(() => {
+        if (searchParams.get("nuevo") !== "1") return;
+        setFormulario(formularioInicial());
+        setProductoEditadoId(null);
+        setModalAbierto(true);
+        setSearchParams({}, { replace: true });
+    }, [searchParams, setSearchParams]);
+
     return (
         <div>
             <h1 className="titulo-pantalla">Productos</h1>
 
-            <div className="flex gap-2 mb-4">
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row">
                 <div className="flex-1 relative">
                     <Search
                         size={20}
@@ -195,6 +271,9 @@ function Productos() {
                         className="input-grande pl-10"
                     />
                 </div>
+                <button type="button" onClick={() => setTicketAbierto(true)} className="btn-secundario inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap">
+                    <Printer size={18} aria-hidden="true" /> Imprimir listado
+                </button>
             </div>
 
             <div className="flex gap-2 mb-4 overflow-x-auto">
@@ -254,6 +333,55 @@ function Productos() {
                 <Plus size={32} />
             </button>
 
+            {ticketAbierto && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => {
+                    if (event.target === event.currentTarget) setTicketAbierto(false);
+                }}>
+                    <section role="dialog" aria-modal="true" aria-labelledby="ticket-titulo" className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-dark-border bg-dark-card shadow-2xl">
+                        <header className="flex items-start justify-between border-b border-dark-border px-5 py-4">
+                            <div>
+                                <h2 id="ticket-titulo" className="text-xl font-bold text-text-primary">Listado para imprimir</h2>
+                                <p className="mt-1 text-sm text-text-muted">Selecciona productos y cantidades para el ticket.</p>
+                            </div>
+                            <button type="button" onClick={() => setTicketAbierto(false)} aria-label="Cerrar listado" className="rounded-lg p-2 text-text-secondary hover:bg-dark-hover"><X size={20} /></button>
+                        </header>
+
+                        <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-dark-border">
+                            {productosRegistrados.filter((producto) => !productosEliminados.includes(producto.id)).map((producto) => {
+                                const cantidad = cantidadesTicket[producto.id] ?? 0;
+                                return (
+                                    <div key={producto.id} className="flex items-center gap-3 px-5 py-3">
+                                        <input type="checkbox" aria-label={`Incluir ${producto.nombre}`} checked={cantidad > 0} onChange={(event) => cambiarCantidadTicket(producto.id, event.target.checked ? 1 : 0)} className="h-5 w-5 accent-primary" />
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate text-sm font-semibold text-text-primary">{producto.nombre}</p>
+                                            <p className="text-xs text-text-muted">Bs. {producto.precio.toFixed(2)} c/u</p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <button type="button" aria-label={`Quitar una unidad de ${producto.nombre}`} disabled={cantidad === 0} onClick={() => cambiarCantidadTicket(producto.id, cantidad - 1)} className="rounded-md border border-dark-border p-1.5 text-text-secondary disabled:opacity-40"><Minus size={15} /></button>
+                                            <input aria-label={`Cantidad de ${producto.nombre}`} type="number" min="0" step="1" value={cantidad} onChange={(event) => cambiarCantidadTicket(producto.id, Number(event.target.value))} className="w-14 rounded-md border border-dark-border bg-white px-2 py-1.5 text-center text-sm text-text-primary" />
+                                            <button type="button" aria-label={`Agregar una unidad de ${producto.nombre}`} onClick={() => cambiarCantidadTicket(producto.id, cantidad + 1)} className="rounded-md border border-dark-border p-1.5 text-text-secondary"><Plus size={15} /></button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <footer className="border-t border-dark-border bg-dark-surface px-5 py-4">
+                            <div className="mb-4 flex items-center justify-between">
+                                <span className="text-sm text-text-secondary">Total del listado</span>
+                                <strong className="text-xl text-text-primary">Bs. {productosRegistrados.reduce((suma, producto) => suma + producto.precio * (cantidadesTicket[producto.id] ?? 0), 0).toFixed(2)}</strong>
+                            </div>
+                            <div className="flex gap-2">
+                                <button type="button" onClick={() => setTicketAbierto(false)} className="btn-secundario flex-1">Cerrar</button>
+                                <button type="button" disabled={!Object.values(cantidadesTicket).some((cantidad) => cantidad > 0)} onClick={() => void imprimirTicket()} className="btn-primario inline-flex flex-1 items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50">
+                                    <FileText size={17} aria-hidden="true" /> Descargar PDF
+                                </button>
+                            </div>
+                        </footer>
+                    </section>
+                </div>
+            )}
+
             {modalAbierto && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
@@ -290,299 +418,99 @@ function Productos() {
                             </button>
                         </div>
 
-                        <form
-                            onSubmit={registrarProducto}
-                            className="space-y-3"
-                        >
-                            <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-4 rounded-lg border border-dark-border bg-dark-surface p-3">
-                                <div className="flex aspect-square items-center justify-center overflow-hidden rounded-md bg-[#f1eee8]">
-                                    {formulario.imagen ? (
-                                        <img
-                                            src={formulario.imagen}
-                                            alt="Vista previa del producto"
-                                            className="h-full w-full object-cover"
-                                        />
-                                    ) : (
-                                        <ImagePlus size={30} className="text-text-muted" aria-hidden="true" />
+                        <form onSubmit={registrarProducto} className="space-y-4">
+                            <div>
+                                <label htmlFor="nombre-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Nombre del producto *</label>
+                                <input id="nombre-producto" type="text" required autoFocus value={formulario.nombre} onChange={(event) => setFormulario({ ...formulario, nombre: event.target.value })} className="input-grande" placeholder="Ej.: Arroz Roa 1 kg" />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label htmlFor="costo-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Costo de compra *</label>
+                                    <input id="costo-producto" type="number" min="0" step="0.01" required value={formulario.costo} onChange={(event) => setFormulario({ ...formulario, costo: event.target.value })} className="input-grande" placeholder="0.00" />
+                                </div>
+                                <div>
+                                    <label htmlFor="margen-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Margen %</label>
+                                    <input id="margen-producto" type="number" min="0" step="1" value={formulario.margen} onChange={(event) => setFormulario({ ...formulario, margen: event.target.value })} className="input-grande" />
+                                </div>
+                            </div>
+
+                            <div className="flex items-center justify-between rounded-lg border border-[#d9c9ee] bg-[#f7f2fc] px-4 py-3">
+                                <span className="text-sm font-semibold text-text-secondary">Precio de venta sugerido</span>
+                                <strong className="text-xl text-primary">Bs. {(Number(formulario.costo || 0) * (1 + Number(formulario.margen || 0) / 100)).toFixed(2)}</strong>
+                            </div>
+
+                            <div>
+                                <label htmlFor="stock-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Stock inicial</label>
+                                <input id="stock-producto" type="number" min="0" step="1" value={formulario.stock} onChange={(event) => setFormulario({ ...formulario, stock: event.target.value })} className="input-grande" />
+                            </div>
+
+                            <details className="rounded-lg border border-dark-border bg-dark-surface">
+                                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-text-secondary">Más detalles (foto, código, categoría, proveedor y vencimiento)</summary>
+                                <div className="space-y-4 border-t border-dark-border p-4">
+                                    <div className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-3">
+                                        <div className="flex aspect-square items-center justify-center overflow-hidden rounded-md bg-white">
+                                            {formulario.imagen ? <img src={formulario.imagen} alt="Vista previa del producto" className="h-full w-full object-cover" /> : <ImagePlus size={26} className="text-text-muted" aria-hidden="true" />}
+                                        </div>
+                                        <div>
+                                            <label htmlFor="imagen-producto" className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dark-border px-3 py-2 text-sm font-semibold text-text-primary hover:bg-dark-hover">
+                                                <ImagePlus size={16} aria-hidden="true" /> {formulario.imagen ? "Cambiar foto" : "Agregar foto"}
+                                            </label>
+                                            <input id="imagen-producto" type="file" accept="image/*" capture="environment" className="sr-only" onChange={async (event) => {
+                                                const file = event.target.files?.[0];
+                                                if (!file) return;
+                                                try {
+                                                    const imagen = await comprimirImagen(file);
+                                                    setFormulario((actual) => ({ ...actual, imagen }));
+                                                } catch {
+                                                    window.alert("No se pudo cargar la imagen. Intenta con otro archivo.");
+                                                }
+                                            }} />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="codigo-producto" className="mb-1 block text-sm text-text-secondary">Código de barras</label>
+                                        <input id="codigo-producto" type="text" value={formulario.codigoBarras} onChange={(event) => setFormulario({ ...formulario, codigoBarras: event.target.value })} className="input-grande" placeholder="Escanea o escribe el código" />
+                                    </div>
+
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label htmlFor="categoria-producto" className="mb-1 block text-sm text-text-secondary">Categoría</label>
+                                            <select id="categoria-producto" value={formulario.categoria} onChange={(event) => setFormulario({ ...formulario, categoria: event.target.value })} className="input-grande">
+                                                {baseDatos.categorias.map((item) => <option key={item.id} value={item.nombre}>{item.nombre}</option>)}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label htmlFor="proveedor-producto" className="mb-1 block text-sm text-text-secondary">Proveedor</label>
+                                            <select id="proveedor-producto" value={formulario.proveedor} onChange={(event) => setFormulario({ ...formulario, proveedor: event.target.value })} className="input-grande">
+                                                {baseDatos.proveedores.map((item) => <option key={item.id} value={item.nombre}>{item.nombre}</option>)}
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="stock-minimo-producto" className="mb-1 block text-sm text-text-secondary">Avisar cuando el stock llegue a</label>
+                                        <input id="stock-minimo-producto" type="number" min="0" step="1" value={formulario.stockMinimo} onChange={(event) => setFormulario({ ...formulario, stockMinimo: event.target.value })} className="input-grande" />
+                                    </div>
+
+                                    <label className="flex items-center gap-2 text-sm text-text-primary">
+                                        <input type="checkbox" checked={formulario.tieneVencimiento} onChange={(event) => setFormulario({ ...formulario, tieneVencimiento: event.target.checked })} className="h-5 w-5" />
+                                        Este producto vence
+                                    </label>
+                                    {formulario.tieneVencimiento && (
+                                        <div>
+                                            <label htmlFor="vencimiento-producto" className="mb-1 block text-sm text-text-secondary">Fecha de vencimiento</label>
+                                            <input id="vencimiento-producto" type="date" required value={formulario.fechaVencimiento} onChange={(event) => setFormulario({ ...formulario, fechaVencimiento: event.target.value })} className="input-grande" />
+                                        </div>
                                     )}
                                 </div>
-                                <div>
-                                    <label
-                                        htmlFor="imagen-producto"
-                                        className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dark-border px-3 py-2 text-sm font-semibold text-text-primary hover:bg-dark-hover"
-                                    >
-                                        <ImagePlus size={16} aria-hidden="true" />
-                                        {formulario.imagen ? "Cambiar foto" : "Agregar foto"}
-                                    </label>
-                                    <input
-                                        id="imagen-producto"
-                                        type="file"
-                                        accept="image/*"
-                                        capture="environment"
-                                        className="sr-only"
-                                        onChange={async (event) => {
-                                            const file = event.target.files?.[0];
-                                            if (!file) return;
-                                            try {
-                                                const imagen = await comprimirImagen(file);
-                                                setFormulario((actual) => ({ ...actual, imagen }));
-                                            } catch {
-                                                window.alert("No se pudo cargar la imagen. Intenta con otro archivo.");
-                                            }
-                                        }}
-                                    />
-                                    <p className="mt-2 text-xs text-text-muted">
-                                        Foto desde cámara o galería
-                                    </p>
-                                </div>
-                            </div>
-                            <div>
-                                <label
-                                    htmlFor="nombre-producto"
-                                    className="mb-1 block text-sm text-text-secondary"
-                                >
-                                    Nombre del producto *
-                                </label>
-                                <input
-                                    id="nombre-producto"
-                                    type="text"
-                                    required
-                                    value={formulario.nombre}
-                                    onChange={(event) =>
-                                        setFormulario({
-                                            ...formulario,
-                                            nombre: event.target.value,
-                                        })
-                                    }
-                                    className="input-grande"
-                                    placeholder="Ej: Arroz Roa 1kg"
-                                />
-                            </div>
+                            </details>
 
-                            <div>
-                                <label
-                                    htmlFor="codigo-producto"
-                                    className="mb-1 block text-sm text-text-secondary"
-                                >
-                                    Código de barras
-                                </label>
-                                <input
-                                    id="codigo-producto"
-                                    type="text"
-                                    value={formulario.codigoBarras}
-                                    onChange={(event) =>
-                                        setFormulario({
-                                            ...formulario,
-                                            codigoBarras: event.target.value,
-                                        })
-                                    }
-                                    className="input-grande"
-                                    placeholder="Ej: 7701201303105"
-                                />
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div>
-                                    <label
-                                        htmlFor="categoria-producto"
-                                        className="mb-1 block text-sm text-text-secondary"
-                                    >
-                                        Categoría
-                                    </label>
-                                    <select
-                                        id="categoria-producto"
-                                        value={formulario.categoria}
-                                        onChange={(event) =>
-                                            setFormulario({
-                                                ...formulario,
-                                                categoria: event.target.value,
-                                            })
-                                        }
-                                        className="input-grande"
-                                    >
-                                        {baseDatos.categorias.map((item) => (
-                                            <option key={item.id}>
-                                                {item.nombre}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label
-                                        htmlFor="proveedor-producto"
-                                        className="mb-1 block text-sm text-text-secondary"
-                                    >
-                                        Proveedor
-                                    </label>
-                                    <select
-                                        id="proveedor-producto"
-                                        value={formulario.proveedor}
-                                        onChange={(event) =>
-                                            setFormulario({
-                                                ...formulario,
-                                                proveedor: event.target.value,
-                                            })
-                                        }
-                                        className="input-grande"
-                                    >
-                                        {baseDatos.proveedores.map((item) => (
-                                            <option key={item.id}>
-                                                {item.nombre}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div>
-                                    <label
-                                        htmlFor="costo-producto"
-                                        className="mb-1 block text-sm text-text-secondary"
-                                    >
-                                        Costo promedio (Bs.) *
-                                    </label>
-                                    <input
-                                        id="costo-producto"
-                                        type="number"
-                                        min="0"
-                                        step="0.01"
-                                        required
-                                        value={formulario.costo}
-                                        onChange={(event) =>
-                                            setFormulario({
-                                                ...formulario,
-                                                costo: event.target.value,
-                                            })
-                                        }
-                                        className="input-grande"
-                                        placeholder="0.00"
-                                    />
-                                </div>
-                                <div>
-                                    <label
-                                        htmlFor="margen-producto"
-                                        className="mb-1 block text-sm text-text-secondary"
-                                    >
-                                        Margen deseado (%)
-                                    </label>
-                                    <input
-                                        id="margen-producto"
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                        value={formulario.margen}
-                                        onChange={(event) =>
-                                            setFormulario({
-                                                ...formulario,
-                                                margen: event.target.value,
-                                            })
-                                        }
-                                        className="input-grande"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div>
-                                    <label
-                                        htmlFor="stock-producto"
-                                        className="mb-1 block text-sm text-text-secondary"
-                                    >
-                                        Stock
-                                    </label>
-                                    <input
-                                        id="stock-producto"
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                        value={formulario.stock}
-                                        onChange={(event) =>
-                                            setFormulario({
-                                                ...formulario,
-                                                stock: event.target.value,
-                                            })
-                                        }
-                                        className="input-grande"
-                                    />
-                                </div>
-                                <div>
-                                    <label
-                                        htmlFor="stock-minimo-producto"
-                                        className="mb-1 block text-sm text-text-secondary"
-                                    >
-                                        Stock mínimo
-                                    </label>
-                                    <input
-                                        id="stock-minimo-producto"
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                        value={formulario.stockMinimo}
-                                        onChange={(event) =>
-                                            setFormulario({
-                                                ...formulario,
-                                                stockMinimo: event.target.value,
-                                            })
-                                        }
-                                        className="input-grande"
-                                    />
-                                </div>
-                            </div>
-
-                            <label className="flex items-center gap-2 text-sm text-text-primary">
-                                <input
-                                    type="checkbox"
-                                    checked={formulario.tieneVencimiento}
-                                    onChange={(event) =>
-                                        setFormulario({
-                                            ...formulario,
-                                            tieneVencimiento: event.target.checked,
-                                        })
-                                    }
-                                    className="h-5 w-5"
-                                />
-                                Tiene fecha de vencimiento
-                            </label>
-
-                            {formulario.tieneVencimiento && (
-                                <div>
-                                    <label
-                                        htmlFor="vencimiento-producto"
-                                        className="mb-1 block text-sm text-text-secondary"
-                                    >
-                                        Fecha de vencimiento
-                                    </label>
-                                    <input
-                                        id="vencimiento-producto"
-                                        type="date"
-                                        required
-                                        value={formulario.fechaVencimiento}
-                                        onChange={(event) =>
-                                            setFormulario({
-                                                ...formulario,
-                                                fechaVencimiento: event.target.value,
-                                            })
-                                        }
-                                        className="input-grande"
-                                    />
-                                </div>
-                            )}
-
-                            <div className="mt-6 flex gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setModalAbierto(false)}
-                                    className="btn-secundario flex-1"
-                                >
-                                    Cancelar
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="btn-primario flex-1 flex items-center justify-center gap-2"
-                                >
-                                    <Save size={20} />
-                                    {productoEditadoId === null ? "Guardar producto" : "Guardar cambios"}
+                            <div className="flex gap-2 pt-2">
+                                <button type="button" onClick={() => { setModalAbierto(false); setProductoEditadoId(null); setFormulario(formularioInicial()); }} className="btn-secundario flex-1">Cancelar</button>
+                                <button type="submit" className="btn-primario inline-flex flex-1 items-center justify-center gap-2">
+                                    <Save size={18} aria-hidden="true" /> {productoEditadoId === null ? "Guardar producto" : "Guardar cambios"}
                                 </button>
                             </div>
                         </form>

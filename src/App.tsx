@@ -1,8 +1,7 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
 import Productos from './pages/Productos';
 import ProductoDetalle from './pages/ProductoDetalle';
-import RegistroProducto from './pages/RegistroProducto';
 import RegistroCompra from './pages/RegistroCompra';
 import HistorialPrecios from './pages/HistorialPrecios';
 import Proveedores from './pages/Proveedores';
@@ -27,7 +26,7 @@ function App() {
           <Route index element={<Productos />} />
           <Route path="productos" element={<Productos />} />
           <Route path="productos/:id" element={<ProductoDetalle />} />
-          <Route path="productos/nuevo" element={<RegistroProducto />} />
+          <Route path="productos/nuevo" element={<Navigate to="/productos?nuevo=1" replace />} />
           <Route path="compras/nueva/:productoId" element={<RegistroCompra />} />
           <Route path="historial/:productoId" element={<HistorialPrecios />} />
           <Route path="proveedores" element={<Proveedores />} />
