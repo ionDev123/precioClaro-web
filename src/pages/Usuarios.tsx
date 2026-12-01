@@ -4,7 +4,7 @@ import { MailPlus, RefreshCw, ShieldCheck, UserCheck, UserX } from 'lucide-react
 interface Usuario {
   id: number;
   email: string;
-  role: 'owner' | 'staff';
+  role: 'owner' | 'manager' | 'staff';
   isActive: boolean;
   pendingActivation: boolean;
   createdAt: string;
@@ -13,7 +13,7 @@ interface Usuario {
 export default function Usuarios() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<'owner' | 'staff'>('staff');
+  const [role, setRole] = useState<'owner' | 'manager' | 'staff'>('staff');
   const [cargando, setCargando] = useState(true);
   const [procesando, setProcesando] = useState<number | null>(null);
   const [mensaje, setMensaje] = useState('');
@@ -116,8 +116,9 @@ export default function Usuarios() {
           </div>
           <div>
             <label htmlFor="usuario-rol" className="mb-1 block text-sm font-semibold text-text-secondary">Rol</label>
-            <select id="usuario-rol" value={role} onChange={(event) => setRole(event.target.value as 'owner' | 'staff')} className="input-grande">
+            <select id="usuario-rol" value={role} onChange={(event) => setRole(event.target.value as 'owner' | 'manager' | 'staff')} className="input-grande">
               <option value="staff">Personal</option>
+              <option value="manager">Supervisor</option>
               <option value="owner">Propietario</option>
             </select>
           </div>
@@ -141,7 +142,9 @@ export default function Usuarios() {
                   <p className="break-all font-semibold text-text-primary">{usuario.email}</p>
                   <p className="mt-1 text-xs text-text-muted">{usuario.pendingActivation ? 'Invitación pendiente' : usuario.isActive ? 'Cuenta activa' : 'Cuenta desactivada'}</p>
                 </div>
-                <span className="text-sm font-semibold text-text-secondary">{usuario.role === 'owner' ? 'Propietario' : 'Personal'}</span>
+                <span className="text-sm font-semibold text-text-secondary">
+                  {usuario.role === 'owner' ? 'Propietario' : usuario.role === 'manager' ? 'Supervisor' : 'Personal'}
+                </span>
                 <span className={`inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-xs font-bold ${usuario.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
                   {usuario.isActive ? <UserCheck size={13} /> : <UserX size={13} />} {usuario.isActive ? 'Activo' : 'Inactivo'}
                 </span>

@@ -9,7 +9,7 @@ function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [estadoSesion, setEstadoSesion] = useState<'comprobando' | 'anonima' | 'activa'>('comprobando');
   const [usuario, setUsuario] = useState('');
-  const [rol, setRol] = useState<'owner' | 'staff'>('staff');
+  const [rol, setRol] = useState<'owner' | 'manager' | 'staff'>('staff');
   const [aviso, setAviso] = useState('');
 
   useEffect(() => {
@@ -17,7 +17,7 @@ function Layout() {
     void fetch('/api/auth/session', { credentials: 'same-origin' })
       .then(async (respuesta) => {
         if (!respuesta.ok) throw new Error('No se pudo consultar la sesión.');
-        return await respuesta.json() as { authenticated: boolean; user?: { email: string; role: 'owner' | 'staff' } };
+        return await respuesta.json() as { authenticated: boolean; user?: { email: string; role: 'owner' | 'manager' | 'staff' } };
       })
       .then((sesion) => {
         if (!activa) return;
@@ -52,7 +52,7 @@ function Layout() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: correo, password: contrasena }),
     });
-    const resultado = await respuesta.json() as { user?: { email: string; role: 'owner' | 'staff' }; error?: string };
+    const resultado = await respuesta.json() as { user?: { email: string; role: 'owner' | 'manager' | 'staff' }; error?: string };
     if (!respuesta.ok || !resultado.user) throw new Error(resultado.error ?? 'No se pudo iniciar sesión.');
     setUsuario(resultado.user.email);
     setRol(resultado.user.role);

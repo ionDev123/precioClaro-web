@@ -15,7 +15,7 @@ import {
 import { useBaseDatos } from '../data/baseDatosStore';
 
 interface SidebarProps {
-  rol: 'owner' | 'staff';
+  rol: 'owner' | 'manager' | 'staff';
   isOpen: boolean;
   onClose: () => void;
 }
@@ -27,17 +27,21 @@ const menuItems = [
   { path: '/categorias', label: 'Categorías', icon: FolderOpen },
   { path: '/ofertas', label: 'Ofertas', icon: Tag },
   { path: '/etiquetas', label: 'Etiquetas', icon: FileText },
-  { path: '/respaldo', label: 'Respaldo', icon: Save },
+  { path: '/respaldo', label: 'Respaldo', icon: Save, managerOnly: true },
   { path: '/reportes', label: 'Reportes', icon: BarChart3 },
   { path: '/usuarios', label: 'Usuarios', icon: ShieldCheck, ownerOnly: true },
-  { path: '/bitacora', label: 'Bitácora de acceso', icon: ClipboardList },
+  { path: '/bitacora', label: 'Bitácora de acceso', icon: ClipboardList, managerOnly: true },
   { path: '/guia', label: 'Guía de Uso', icon: BookOpen },
 ];
 
 function Sidebar({ rol, isOpen, onClose }: SidebarProps) {
   const location = useLocation();
   const { estadoBackend } = useBaseDatos();
-  const visibleItems = menuItems.filter((item) => !item.ownerOnly || rol === 'owner');
+  const visibleItems = menuItems.filter((item) => {
+    if (item.ownerOnly && rol !== 'owner') return false;
+    if (item.managerOnly && rol !== 'manager' && rol !== 'owner') return false;
+    return true;
+  });
 
   return (
     <>
