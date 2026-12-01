@@ -65,13 +65,22 @@ export default function Usuarios() {
     }
   };
 
-  const accionUsuario = async (id: number, accion: 'resend' | 'reset-password' | 'active' | 'inactive') => {
+  const accionUsuario = async (id: number, accion: 'resend' | 'cancel' | 'reset-password' | 'active' | 'inactive') => {
     setProcesando(id);
     setMensaje('');
     setError('');
     try {
       let response: Response;
-      if (accion === 'active' || accion === 'inactive') {
+      if (accion === 'cancel') {
+        if (!window.confirm('¿Cancelar esta invitación pendiente?')) {
+          setProcesando(null);
+          return;
+        }
+        response = await fetch(`/api/users/${id}/invite`, {
+          method: 'DELETE',
+          credentials: 'same-origin',
+        });
+      } else if (accion === 'active' || accion === 'inactive') {
         response = await fetch(`/api/users/${id}/status`, {
           method: 'PATCH',
           credentials: 'same-origin',
@@ -88,9 +97,11 @@ export default function Usuarios() {
       if (!response.ok) throw new Error(body.error ?? 'No se pudo completar la acción.');
       setMensaje(accion === 'resend'
         ? 'Enlace reenviado.'
-        : accion === 'reset-password'
-          ? 'Correo de restablecimiento enviado.'
-          : accion === 'active' ? 'Usuario activado.' : 'Usuario desactivado.');
+        : accion === 'cancel'
+          ? 'Invitación cancelada.'
+          : accion === 'reset-password'
+            ? 'Correo de restablecimiento enviado.'
+            : accion === 'active' ? 'Usuario activado.' : 'Usuario desactivado.');
       await cargar();
     } catch (error) {
       setError(error instanceof Error ? error.message : 'No se pudo completar la acción.');
@@ -150,7 +161,10 @@ export default function Usuarios() {
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {usuario.pendingActivation ? (
-                    <button type="button" disabled={procesando === usuario.id} onClick={() => accionUsuario(usuario.id, 'resend')} className="inline-flex items-center gap-2 rounded-lg border border-dark-border px-3 py-2 text-xs font-bold text-text-secondary hover:bg-surface"><RefreshCw size={14} /> Reenviar invitación</button>
+                    <>
+                      <button type="button" disabled={procesando === usuario.id} onClick={() => accionUsuario(usuario.id, 'resend')} className="inline-flex items-center gap-2 rounded-lg border border-dark-border px-3 py-2 text-xs font-bold text-text-secondary hover:bg-surface"><RefreshCw size={14} /> Reenviar invitación</button>
+                      <button type="button" disabled={procesando === usuario.id} onClick={() => accionUsuario(usuario.id, 'cancel')} className="inline-flex items-center gap-2 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"><UserX size={14} /> Cancelar invitación</button>
+                    </>
                   ) : (
                     <>
                       <button type="button" disabled={procesando === usuario.id} onClick={() => accionUsuario(usuario.id, 'reset-password')} className="inline-flex items-center gap-2 rounded-lg border border-dark-border px-3 py-2 text-xs font-bold text-text-secondary hover:bg-surface"><RefreshCw size={14} /> Restablecer contraseña</button>
