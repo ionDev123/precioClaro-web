@@ -56,7 +56,7 @@ export default function Usuarios() {
       const body = await response.json() as Usuario | { error?: string };
       if (!response.ok) throw new Error('error' in body ? body.error : 'No se pudo crear la invitación.');
       setEmail('');
-      setMensaje('Invitación creada y enlace enviado por correo.');
+      setMensaje('Invitación enviada correctamente por correo.');
       await cargar();
     } catch (error) {
       setError(error instanceof Error ? error.message : 'No se pudo crear la invitación.');
