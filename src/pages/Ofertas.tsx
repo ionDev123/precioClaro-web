@@ -17,14 +17,19 @@ const crossOriginSiEsExterna = (src: string | undefined) => {
 };
 
 export default function Ofertas() {
-  const { baseDatos } = useBaseDatos();
+  const { baseDatos, actualizarBaseDatos } = useBaseDatos();
   const previewRef = useRef<HTMLDivElement>(null);
   const productos = baseDatos.productos.filter((producto) => !baseDatos.productosArchivados.includes(producto.id));
   const categorias = [...new Set(productos.map((producto) => producto.categoria))].sort();
   const [productoId, setProductoId] = useState(productos[0]?.id ?? 0);
   const [busqueda, setBusqueda] = useState('');
   const [categoria, setCategoria] = useState('todas');
-  const [descuento, setDescuento] = useState(10);
+  const [precioFijoPromocion, setPrecioFijoPromocion] = useState(() => {
+    const inicial = productos[0];
+    return inicial?.precioPromocional != null
+      ? String(inicial.precioPromocional)
+      : String(inicial?.precio ?? '');
+  });
   const [desde, setDesde] = useState(fechaHoy);
   const [hasta, setHasta] = useState('');
   const [mensaje, setMensaje] = useState('');
@@ -36,7 +41,13 @@ export default function Ofertas() {
   );
   const producto = productosFiltrados.find((item) => item.id === productoId)
     ?? productosFiltrados[0];
-  const precioOferta = producto ? producto.precio * (1 - descuento / 100) : 0;
+  const precioFijo = Number(precioFijoPromocion);
+  const precioOferta = producto && Number.isFinite(precioFijo) && precioFijo > 0
+    ? precioFijo
+    : producto?.precio ?? 0;
+  const descuento = producto && producto.precio > 0
+    ? Math.max(0, ((producto.precio - precioOferta) / producto.precio) * 100)
+    : 0;
   const margenOferta = precioOferta > 0 && producto
     ? ((precioOferta - producto.costoPromedio) / precioOferta) * 100
     : 0;
@@ -136,6 +147,64 @@ export default function Ofertas() {
     }
   };
 
+  const aplicarPromocion = async () => {
+    const precio = Number(precioFijoPromocion);
+    if (!Number.isFinite(precio) || precio <= 0) {
+      setMensaje('Ingresa un precio promocional válido.');
+      return;
+    }
+    if (precio >= producto.precio) {
+      setMensaje('El precio promocional debe ser menor que el precio normal.');
+      return;
+    }
+    try {
+      const respuesta = await fetch(`/api/inventory/products/${producto.id}/promotion`, {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          precioPromocional: precio,
+          fechaInicioPromocion: desde || null,
+          fechaFinPromocion: hasta || null,
+        }),
+      });
+      if (!respuesta.ok) {
+        const error = await respuesta.json().catch(() => null) as { message?: string } | null;
+        throw new Error(error?.message ?? 'No se pudo aplicar la promoción.');
+      }
+      const actualizado = await respuesta.json() as { precioPromocional: number | null; fechaInicioPromocion: string | null; fechaFinPromocion: string | null };
+      actualizarBaseDatos((actual) => ({ ...actual,
+        productos: actual.productos.map((item) => item.id === producto.id
+          ? { ...item, precioPromocional: actualizado.precioPromocional, fechaInicioPromocion: actualizado.fechaInicioPromocion, fechaFinPromocion: actualizado.fechaFinPromocion }
+          : item),
+      }));
+      setMensaje('Promoción aplicada al producto.');
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : 'No se pudo aplicar la promoción.');
+    }
+  };
+
+  const retirarPromocion = async () => {
+    try {
+      const respuesta = await fetch(`/api/inventory/products/${producto.id}/promotion`, {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ precioPromocional: null, fechaInicioPromocion: null, fechaFinPromocion: null }),
+      });
+      if (!respuesta.ok) throw new Error('No se pudo retirar la promoción.');
+      actualizarBaseDatos((actual) => ({ ...actual,
+        productos: actual.productos.map((item) => item.id === producto.id
+          ? { ...item, precioPromocional: null, fechaInicioPromocion: null, fechaFinPromocion: null }
+          : item),
+      }));
+      setPrecioFijoPromocion(String(producto.precio));
+      setMensaje('Promoción retirada.');
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : 'No se pudo retirar la promoción.');
+    }
+  };
+
   if (!producto) {
     return (
       <main className="mx-auto max-w-5xl">
@@ -173,13 +242,20 @@ export default function Ofertas() {
             </div>
             <div>
               <label htmlFor="producto-oferta" className="mb-1 block text-sm font-semibold text-text-secondary">Producto</label>
-              <select id="producto-oferta" value={producto.id} onChange={(event) => setProductoId(Number(event.target.value))} className="input-grande">
+              <select id="producto-oferta" value={producto.id} onChange={(event) => {
+                const siguienteId = Number(event.target.value);
+                const siguiente = baseDatos.productos.find((item) => item.id === siguienteId);
+                setProductoId(siguienteId);
+                setPrecioFijoPromocion(siguiente?.precioPromocional != null
+                  ? String(siguiente.precioPromocional)
+                  : String(siguiente?.precio ?? ''));
+              }} className="input-grande">
                 {productosFiltrados.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}
               </select>
             </div>
             <div>
-              <div className="mb-2 flex items-center justify-between text-sm"><label htmlFor="descuento-oferta" className="font-semibold text-text-secondary">Descuento</label><strong className="text-primary">{descuento}%</strong></div>
-              <input id="descuento-oferta" type="range" min="1" max="50" value={descuento} onChange={(event) => setDescuento(Number(event.target.value))} className="accent-primary w-full" />
+              <div className="mb-2 flex items-center justify-between text-sm"><label htmlFor="descuento-oferta" className="font-semibold text-text-secondary">Precio promocional</label></div>
+              <input id="descuento-oferta" type="number" value={precioFijoPromocion} onChange={(event) => setPrecioFijoPromocion(event.target.value)} placeholder="Bs. 0.00" className="input-grande" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><label htmlFor="desde-oferta" className="mb-1 block text-sm font-semibold text-text-secondary">Desde</label><input id="desde-oferta" type="date" value={desde} onChange={(event) => setDesde(event.target.value)} className="input-grande" /></div>
@@ -198,6 +274,13 @@ export default function Ofertas() {
                 : 'Atención: el descuento reduce el margen configurado del producto.'}
             </p>
           )}
+
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => void aplicarPromocion()} className="btn-primario px-3">Aplicar promoción</button>
+            {producto.precioPromocional != null && (
+              <button type="button" onClick={() => void retirarPromocion()} className="btn-secundario px-3">Retirar promoción</button>
+            )}
+          </div>
         </section>
 
         <section>

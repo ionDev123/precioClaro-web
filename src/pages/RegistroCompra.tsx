@@ -15,6 +15,8 @@ function RegistroCompra() {
   const [cantidad, setCantidad] = useState('1');
   const [numeroFactura, setNumeroFactura] = useState('');
   const [proveedor, setProveedor] = useState(producto?.proveedor ?? baseDatos.proveedores[0]?.nombre ?? '');
+  const [actualizarPrecio, setActualizarPrecio] = useState(false);
+  const [nuevoPrecioVenta, setNuevoPrecioVenta] = useState(String(producto?.precio ?? ''));
 
   if (!producto) {
     return <div className="text-text-primary">Producto no encontrado</div>;
@@ -23,7 +25,6 @@ function RegistroCompra() {
   const costoNumerico = Number(costo);
   const cantidadNumerica = Number(cantidad);
   const costoTotal = costoNumerico * cantidadNumerica;
-  const precioSugerido = costoNumerico * (1 + producto.margen / 100);
 
   const guardarCompra = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -46,6 +47,9 @@ function RegistroCompra() {
           costoUnitario: costoNumerico,
           numeroFactura: numeroFactura.trim(),
           proveedor,
+          ...(actualizarPrecio && Number(nuevoPrecioVenta) > 0
+            ? { nuevoPrecioVenta: Number(nuevoPrecioVenta) }
+            : {}),
         }),
       });
       if (!respuesta.ok) {
@@ -61,7 +65,7 @@ function RegistroCompra() {
         productos: actual.productos.map((item) => item.id === producto.id ? {
           ...item,
           costoPromedio: costoNumerico,
-          precio: resultado.precio,
+          precio: actualizarPrecio && Number(nuevoPrecioVenta) > 0 ? Number(nuevoPrecioVenta) : item.precio,
           stock: resultado.stock,
           tieneVencimiento: false,
           fechaVencimiento: null,
@@ -77,7 +81,7 @@ function RegistroCompra() {
           fechaVencimiento: null,
           cantidad: cantidadNumerica,
           costoUnitario: costoNumerico,
-          costoTotal,
+          costoTotal: costoNumerico * cantidadNumerica,
           numeroFactura: numeroFactura.trim(),
           proveedor,
         }],
@@ -132,12 +136,24 @@ function RegistroCompra() {
               {baseDatos.proveedores.map((item) => <option key={item.id} value={item.nombre}>{item.nombre}</option>)}
             </select>
           </div>
+          <div>
+            <label className="flex gap-2">
+              <input type="checkbox" checked={actualizarPrecio} onChange={(event) => setActualizarPrecio(event.target.checked)} className="h-4 w-4 rounded" />
+              Actualizar precio normal
+            </label>
+          </div>
+          {actualizarPrecio && (
+            <div>
+              <label htmlFor="nuevo-precio-venta" className="mb-1 block text-sm text-text-secondary">Nuevo precio de venta (Bs.)</label>
+              <input id="nuevo-precio-venta" type="number" min="0.01" step="0.01" className="input-grande" placeholder="Ej: 2.50" value={nuevoPrecioVenta} onChange={(event) => setNuevoPrecioVenta(event.target.value)} />
+            </div>
+          )}
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-lg bg-surface p-3"><p className="text-xs text-text-secondary">Costo total</p><p className="mt-1 text-lg font-bold text-text-primary">Bs. {Number.isFinite(costoTotal) ? costoTotal.toFixed(2) : '0.00'}</p></div>
           <div className="rounded-lg bg-surface p-3"><p className="text-xs text-text-secondary">Nuevo stock</p><p className="mt-1 text-lg font-bold text-text-primary">{(producto.stock ?? 0) + (Number.isInteger(cantidadNumerica) && cantidadNumerica > 0 ? cantidadNumerica : 0)}</p></div>
-          <div className="rounded-lg bg-surface p-3"><p className="text-xs text-text-secondary">Precio sugerido</p><p className="mt-1 text-lg font-bold text-primary">Bs. {precioSugerido.toFixed(2)}</p></div>
+          <div className="rounded-lg bg-surface p-3"><p className="text-xs text-text-secondary">Precio que se conservará</p><p className="mt-1 text-lg font-bold text-primary">Bs. {(actualizarPrecio && Number(nuevoPrecioVenta) > 0 ? Number(nuevoPrecioVenta) : producto.precio).toFixed(2)}</p></div>
         </div>
 
         <div className="mt-6 flex gap-2">

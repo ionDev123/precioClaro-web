@@ -4,6 +4,9 @@ export interface Producto {
   imagen?: string;
   categoria: string;
   precio: number;
+  precioPromocional?: number | null;
+  fechaInicioPromocion?: string | null;
+  fechaFinPromocion?: string | null;
   costoPromedio: number;
   margen: number;
   stock: number;

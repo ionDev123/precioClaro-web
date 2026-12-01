@@ -91,9 +91,11 @@ function ProductoDetalle() {
   const gananciaActual = precioActual - costoActual;
   const margenReal = precioActual > 0 ? (gananciaActual / precioActual) * 100 : 0;
   const margenSaludable = margenReal >= 15;
-  const precioNormal = costoActual * 1.4;
-  const precioPromocion = costoActual * 1.26;
-  const precioLiquidacion = costoActual * 1.05;
+  const precioNormal = precioActual;
+  const precioPromocion = producto.precioPromocional ?? precioActual;
+  const precioRedondeado = costoActual > 0
+    ? Math.ceil((precioActual * 1.05) * 2) / 2
+    : precioActual;
 
   return (
     <main className="mx-auto max-w-7xl pb-8">
@@ -191,9 +193,9 @@ function ProductoDetalle() {
               </div>
 
               <div className="grid gap-2 sm:grid-cols-3">
-                <div className="rounded-xl bg-primary px-3 py-3 text-white"><p className="text-xs opacity-80">Precio normal</p><p className="mt-1 text-lg font-black">Bs. {precioNormal.toFixed(2)}</p></div>
-                <div className="rounded-xl border border-dark-border bg-surface px-3 py-3"><p className="text-xs text-text-muted">Promoción</p><p className="mt-1 text-lg font-black text-text-primary">Bs. {precioPromocion.toFixed(2)}</p></div>
-                <div className="rounded-xl border border-dark-border bg-surface px-3 py-3"><p className="text-xs text-text-muted">Liquidación mínima</p><p className="mt-1 text-lg font-black text-text-primary">Bs. {precioLiquidacion.toFixed(2)}</p></div>
+                <div className="rounded-xl bg-primary px-3 py-3 text-white"><p className="text-xs opacity-80">Precio normal fijo</p><p className="mt-1 text-lg font-black">Bs. {precioNormal.toFixed(2)}</p></div>
+                <div className="rounded-xl border border-dark-border bg-surface px-3 py-3"><p className="text-xs text-text-muted">Promoción fija</p><p className="mt-1 text-lg font-black text-text-primary">Bs. {precioPromocion.toFixed(2)}</p></div>
+                <div className="rounded-xl border border-dark-border bg-surface px-3 py-3"><p className="text-xs text-text-muted">Sugerencia redondeada</p><p className="mt-1 text-lg font-black text-text-primary">Bs. {precioRedondeado.toFixed(2)}</p></div>
               </div>
             </div>
           </div>

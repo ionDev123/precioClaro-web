@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Search, Plus, Save, X, ImagePlus, Pencil, Archive, ArchiveRestore, Printer, Minus, FileText, ScanLine } from "lucide-react";
+import { Search, Plus, Save, X, Pencil, Archive, ArchiveRestore, Printer, Minus, FileText, ScanLine } from "lucide-react";
 import ProductoCard from "../components/ProductoCard";
 import {
     categorias,
@@ -23,7 +23,11 @@ type FormularioProducto = {
     categoria: string;
     proveedor: string;
     costo: string;
+    precioNormal: string;
+    precioPromocional: string;
     margen: string;
+    fechaInicioPromocion: string;
+    fechaFinPromocion: string;
     stock: string;
     stockMinimo: string;
 };
@@ -35,27 +39,21 @@ const formularioInicial = (): FormularioProducto => ({
     categoria: categorias[0]?.nombre ?? "",
     proveedor: proveedores[0]?.nombre ?? "",
     costo: "",
+    precioNormal: "",
+    precioPromocional: "",
     margen: "30",
+    fechaInicioPromocion: "",
+    fechaFinPromocion: "",
     stock: "0",
     stockMinimo: "0",
 });
 
-async function comprimirImagen(file: File): Promise<string> {
-    const bitmap = await createImageBitmap(file);
-    const escala = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * escala);
-    canvas.height = Math.round(bitmap.height * escala);
-    const contexto = canvas.getContext("2d");
-
-    if (!contexto) {
-        bitmap.close();
-        throw new Error("No se pudo procesar la imagen.");
-    }
-
-    contexto.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    return canvas.toDataURL("image/jpeg", 0.75);
+interface LectorCamara {
+    decodeFromConstraints(
+        constraints: MediaStreamConstraints,
+        video: HTMLVideoElement,
+        callback: (resultado: { getText(): string } | undefined, error: Error | undefined) => void,
+    ): Promise<unknown>;
 }
 
 function Productos() {
@@ -73,6 +71,12 @@ function Productos() {
     const [codigoRapidoAbierto, setCodigoRapidoAbierto] = useState(false);
     const [codigoRapido, setCodigoRapido] = useState("");
     const [mensajeCodigo, setMensajeCodigo] = useState("");
+    const [modoCamara, setModoCamara] = useState(false);
+    const videoCamaraRef = useRef<HTMLVideoElement>(null);
+    const lectorCamaraRef = useRef<LectorCamara | null>(null);
+    const controlesCamaraRef = useRef<{ stop(): void } | null>(null);
+    const bufferUsbRef = useRef("");
+    const temporizadorUsbRef = useRef<number | null>(null);
     const [cantidadesTicket, setCantidadesTicket] = useState<Record<number, number>>({});
     const [formulario, setFormulario] = useState<FormularioProducto>(formularioInicial);
     const [productoEditadoId, setProductoEditadoId] = useState<number | null>(null);
@@ -95,9 +99,13 @@ function Productos() {
             categoria: producto.categoria,
             proveedor: producto.proveedor,
             costo: String(producto.costoPromedio),
+            precioNormal: String(producto.precio),
+            precioPromocional: producto.precioPromocional != null ? String(producto.precioPromocional) : '',
             margen: String(producto.margen),
             stock: String(producto.stock),
             stockMinimo: String(producto.stockMinimo),
+            fechaInicioPromocion: producto.fechaInicioPromocion ?? '',
+            fechaFinPromocion: producto.fechaFinPromocion ?? '',
         });
         setModalAbierto(true);
     };
@@ -193,9 +201,25 @@ function Productos() {
         event.preventDefault();
 
         const costoNumerico = Number(formulario.costo);
-        const margenNumerico = Number(formulario.margen);
-                const stockNuevo = Number(formulario.stock);
-                const stockMinimoNuevo = Number(formulario.stockMinimo);
+        const precioNormalNumerico = Number(formulario.precioNormal);
+        const precioPromocionalNumerico = formulario.precioPromocional.trim()
+            ? Number(formulario.precioPromocional)
+            : null;
+        const stockNuevo = Number(formulario.stock);
+        const stockMinimoNuevo = Number(formulario.stockMinimo);
+
+        if (!Number.isFinite(precioNormalNumerico) || precioNormalNumerico < costoNumerico) {
+            window.alert('El precio normal debe ser igual o mayor que el costo promedio.');
+            return;
+        }
+        if (precioPromocionalNumerico != null && (!Number.isFinite(precioPromocionalNumerico) || precioPromocionalNumerico <= 0)) {
+            window.alert('El precio promocional debe ser mayor que cero.');
+            return;
+        }
+
+        const margenNumerico = precioNormalNumerico > 0
+            ? ((precioNormalNumerico - costoNumerico) / precioNormalNumerico) * 100
+            : 0;
 
         const nuevoProducto: Producto = {
             id: productoEditadoId ?? Math.max(
@@ -205,7 +229,10 @@ function Productos() {
             nombre: formulario.nombre.trim(),
             imagen: formulario.imagen,
             categoria: formulario.categoria,
-            precio: costoNumerico * (1 + margenNumerico / 100),
+            precio: precioNormalNumerico,
+            precioPromocional: precioPromocionalNumerico,
+            fechaInicioPromocion: formulario.fechaInicioPromocion || null,
+            fechaFinPromocion: formulario.fechaFinPromocion || null,
             costoPromedio: costoNumerico,
             margen: margenNumerico,
             stock: stockNuevo,
@@ -247,23 +274,86 @@ function Productos() {
         }
     };
 
-    const buscarCodigoEscaneado = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const codigo = codigoRapido.trim();
+    const normalizarCodigo = (codigo: string) => codigo
+        .replace(/^[^0-9A-Za-z]+/, '')
+        .replace(/[^0-9A-Za-z_-]/g, '')
+        .trim();
+
+    const buscarCodigo = (codigoLeido: string) => {
+        const codigo = normalizarCodigo(codigoLeido);
         if (!codigo) return;
-        const existente = productosRegistrados.find((producto) => producto.codigoBarras === codigo);
+        setCodigoRapido(codigo);
+        const existente = productosRegistrados.find((producto) => normalizarCodigo(producto.codigoBarras) === codigo);
         if (existente) {
             setCodigoRapidoAbierto(false);
-            setCodigoRapido("");
+            setModoCamara(false);
+            controlesCamaraRef.current?.stop();
+            controlesCamaraRef.current = null;
             navigate(`/productos/${existente.id}`);
             return;
         }
-        setFormulario({ ...formularioInicial(), codigoBarras: codigo });
-        setProductoEditadoId(null);
-        setCodigoRapidoAbierto(false);
-        setModalAbierto(true);
-        setCodigoRapido("");
-        setMensajeCodigo("");
+        setMensajeCodigo(`Código ${codigo} no registrado. Puedes crear un producto nuevo.`);
+    };
+
+    useEffect(() => {
+        if (!codigoRapidoAbierto) return undefined;
+        const capturarUsb = (event: KeyboardEvent) => {
+            if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+            if (event.key === 'Enter') {
+                if (bufferUsbRef.current) buscarCodigo(bufferUsbRef.current);
+                bufferUsbRef.current = '';
+                return;
+            }
+            if (event.key.length === 1) {
+                bufferUsbRef.current += event.key;
+                if (temporizadorUsbRef.current) window.clearTimeout(temporizadorUsbRef.current);
+                temporizadorUsbRef.current = window.setTimeout(() => { bufferUsbRef.current = ''; }, 80);
+            }
+        };
+        window.addEventListener('keydown', capturarUsb);
+        return () => {
+            window.removeEventListener('keydown', capturarUsb);
+            if (temporizadorUsbRef.current) window.clearTimeout(temporizadorUsbRef.current);
+        };
+    }, [codigoRapidoAbierto, productosRegistrados]);
+
+    const iniciarCamara = async () => {
+        if (!videoCamaraRef.current) return;
+        setMensajeCodigo('Abriendo cámara…');
+        try {
+            const { BrowserMultiFormatReader } = await import('@zxing/browser');
+            lectorCamaraRef.current = new BrowserMultiFormatReader();
+            setModoCamara(true);
+            const controles = await lectorCamaraRef.current.decodeFromConstraints(
+                { audio: false, video: { facingMode: { ideal: 'environment' } } },
+                videoCamaraRef.current,
+                (resultado, error) => {
+                    if (resultado) buscarCodigo(resultado.getText());
+                    else if (error && error.name !== 'NotFoundException') setMensajeCodigo('Enfoca el código dentro del recuadro.');
+                },
+            );
+            controlesCamaraRef.current = controles as unknown as { stop(): void };
+        } catch (error) {
+            setModoCamara(false);
+            setMensajeCodigo(error instanceof Error ? error.message : 'No se pudo iniciar la cámara.');
+        }
+    };
+
+    const detenerCamara = () => {
+        controlesCamaraRef.current?.stop();
+        controlesCamaraRef.current = null;
+        lectorCamaraRef.current = null;
+        const stream = videoCamaraRef.current?.srcObject as MediaStream | null;
+        stream?.getTracks().forEach((track) => track.stop());
+        if (videoCamaraRef.current) videoCamaraRef.current.srcObject = null;
+        setModoCamara(false);
+    };
+
+    const buscarCodigoEscaneado = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const codigo = normalizarCodigo(codigoRapido);
+        if (!codigo) return;
+        buscarCodigo(codigo);
     };
 
     useEffect(() => {
@@ -373,19 +463,32 @@ function Productos() {
 
             {codigoRapidoAbierto && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => {
-                    if (event.target === event.currentTarget) setCodigoRapidoAbierto(false);
+                    if (event.target === event.currentTarget) { detenerCamara(); setCodigoRapidoAbierto(false); }
                 }}>
                     <section role="dialog" aria-modal="true" aria-labelledby="codigo-rapido-titulo" className="w-full max-w-md rounded-xl border border-dark-border bg-white p-5 shadow-2xl">
                         <div className="mb-4 flex items-start justify-between gap-3">
                             <div>
-                                <h2 id="codigo-rapido-titulo" className="text-lg font-bold text-text-primary">Alta por código de barras</h2>
-                                <p className="mt-1 text-sm text-text-secondary">Escanea con un lector conectado o escribe el código y presiona Enter.</p>
+                                <h2 id="codigo-rapido-titulo" className="text-lg font-bold text-text-primary">Buscar o registrar código</h2>
+                                <p className="mt-1 text-sm text-text-secondary">Usa un lector USB, escribe manualmente o activa la cámara.</p>
                             </div>
-                            <button type="button" onClick={() => setCodigoRapidoAbierto(false)} aria-label="Cerrar escaneo" className="rounded-lg p-2 text-text-secondary hover:bg-surface"><X size={20} /></button>
+                            <button type="button" onClick={() => { detenerCamara(); setCodigoRapidoAbierto(false); }} aria-label="Cerrar escaneo" className="rounded-lg p-2 text-text-secondary hover:bg-surface"><X size={20} /></button>
                         </div>
+                        {modoCamara && (
+                            <div className="relative mb-3 overflow-hidden rounded-xl border border-primary/30 bg-black">
+                                <video ref={videoCamaraRef} muted playsInline className="h-64 w-full object-cover" />
+                                <div className="pointer-events-none absolute inset-10 rounded-lg border-2 border-dashed border-white/80" />
+                            </div>
+                        )}
+                        {!modoCamara && (
+                            <button type="button" onClick={() => void iniciarCamara()} className="btn-secundario mb-3 flex w-full items-center justify-center gap-2"><ScanLine size={18} />Activar cámara</button>
+                        )}
+                        {modoCamara && (
+                            <button type="button" onClick={detenerCamara} className="btn-secundario mb-3 flex w-full items-center justify-center gap-2">Detener cámara</button>
+                        )}
                         <form onSubmit={buscarCodigoEscaneado} className="space-y-3">
                             <label htmlFor="codigo-rapido" className="block text-sm font-semibold text-text-secondary">Código de barras</label>
-                            <input id="codigo-rapido" type="text" inputMode="numeric" autoComplete="off" autoFocus value={codigoRapido} onChange={(event) => setCodigoRapido(event.target.value)} className="input-grande text-lg" placeholder="Escanea aquí" />
+                            <input id="codigo-rapido" type="text" inputMode="numeric" autoComplete="off" autoFocus={!modoCamara} value={codigoRapido} onChange={(event) => setCodigoRapido(normalizarCodigo(event.target.value))} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} className="input-grande text-lg" placeholder="Lector USB, cámara o escritura manual" />
+                            <p className="text-xs text-text-muted">El lector USB debe terminar con Enter. El código se limpia automáticamente.</p>
                             {mensajeCodigo && <p role="alert" className="text-sm text-rose-700">{mensajeCodigo}</p>}
                             <div className="flex gap-2 pt-2">
                                 <button type="button" onClick={() => setCodigoRapidoAbierto(false)} className="btn-secundario flex-1">Cancelar</button>
@@ -493,72 +596,38 @@ function Productos() {
                                     <input id="costo-producto" type="number" min="0" step="0.01" required value={formulario.costo} onChange={(event) => setFormulario({ ...formulario, costo: event.target.value })} className="input-grande" placeholder="0.00" />
                                 </div>
                                 <div>
-                                    <label htmlFor="margen-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Margen %</label>
-                                    <input id="margen-producto" type="number" min="0" step="1" value={formulario.margen} onChange={(event) => setFormulario({ ...formulario, margen: event.target.value })} className="input-grande" />
+                                    <label htmlFor="precio-normal-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Precio de venta fijo *</label>
+                                    <input id="precio-normal-producto" type="number" min="0.01" step="0.01" required value={formulario.precioNormal} onChange={(event) => setFormulario({ ...formulario, precioNormal: event.target.value })} className="input-grande" placeholder="Ej: 12.50" />
                                 </div>
                             </div>
 
-                            <div className="flex items-center justify-between rounded-lg border border-[#d9c9ee] bg-[#f7f2fc] px-4 py-3">
-                                <span className="text-sm font-semibold text-text-secondary">Precio de venta sugerido</span>
-                                <strong className="text-xl text-primary">Bs. {(Number(formulario.costo || 0) * (1 + Number(formulario.margen || 0) / 100)).toFixed(2)}</strong>
-                            </div>
-
-                            <div>
-                                <label htmlFor="stock-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Stock inicial</label>
-                                <input id="stock-producto" type="number" min="0" step="1" value={formulario.stock} onChange={(event) => setFormulario({ ...formulario, stock: event.target.value })} className="input-grande" />
-                            </div>
-
-                            <details className="rounded-lg border border-dark-border bg-dark-surface">
-                                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-text-secondary">Más detalles (foto, código, categoría, proveedor y vencimiento)</summary>
-                                <div className="space-y-4 border-t border-dark-border p-4">
-                                    <div className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-3">
-                                        <div className="flex aspect-square items-center justify-center overflow-hidden rounded-md bg-white">
-                                            {formulario.imagen ? <img src={formulario.imagen} alt="Vista previa del producto" className="h-full w-full object-cover" /> : <ImagePlus size={26} className="text-text-muted" aria-hidden="true" />}
-                                        </div>
-                                        <div>
-                                            <label htmlFor="imagen-producto" className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dark-border px-3 py-2 text-sm font-semibold text-text-primary hover:bg-dark-hover">
-                                                <ImagePlus size={16} aria-hidden="true" /> {formulario.imagen ? "Cambiar foto" : "Agregar foto"}
-                                            </label>
-                                            <input id="imagen-producto" type="file" accept="image/*" capture="environment" className="sr-only" onChange={async (event) => {
-                                                const file = event.target.files?.[0];
-                                                if (!file) return;
-                                                try {
-                                                    const imagen = await comprimirImagen(file);
-                                                    setFormulario((actual) => ({ ...actual, imagen }));
-                                                } catch {
-                                                    window.alert("No se pudo cargar la imagen. Intenta con otro archivo.");
-                                                }
-                                            }} />
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <label htmlFor="codigo-producto" className="mb-1 block text-sm text-text-secondary">Código de barras</label>
-                                        <input id="codigo-producto" type="text" value={formulario.codigoBarras} onChange={(event) => setFormulario({ ...formulario, codigoBarras: event.target.value })} className="input-grande" placeholder="Escanea o escribe el código" />
-                                    </div>
-
-                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                        <div>
-                                            <label htmlFor="categoria-producto" className="mb-1 block text-sm text-text-secondary">Categoría</label>
-                                            <select id="categoria-producto" value={formulario.categoria} onChange={(event) => setFormulario({ ...formulario, categoria: event.target.value })} className="input-grande">
-                                                {baseDatos.categorias.map((item) => <option key={item.id} value={item.nombre}>{item.nombre}</option>)}
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label htmlFor="proveedor-producto" className="mb-1 block text-sm text-text-secondary">Proveedor</label>
-                                            <select id="proveedor-producto" value={formulario.proveedor} onChange={(event) => setFormulario({ ...formulario, proveedor: event.target.value })} className="input-grande">
-                                                {baseDatos.proveedores.map((item) => <option key={item.id} value={item.nombre}>{item.nombre}</option>)}
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <label htmlFor="stock-minimo-producto" className="mb-1 block text-sm text-text-secondary">Avisar cuando el stock llegue a</label>
-                                        <input id="stock-minimo-producto" type="number" min="0" step="1" value={formulario.stockMinimo} onChange={(event) => setFormulario({ ...formulario, stockMinimo: event.target.value })} className="input-grande" />
-                                    </div>
-
+                            <div className="rounded-lg border border-[#d9c9ee] bg-[#f7f2fc] px-4 py-3">
+                                <p className="text-xs font-bold uppercase text-[#7046a6]">Sugerencias redondeadas</p>
+                                <div className="mt-2 grid grid-cols-3 gap-2">
+                                    {[20, 30, 40].map((porcentaje) => {
+                                        const sugerencia = Math.ceil((Number(formulario.costo || 0) * (1 + porcentaje / 100)) * 2) / 2;
+                                        return (
+                                            <button key={porcentaje} type="button" onClick={() => setFormulario({ ...formulario, precioNormal: sugerencia.toFixed(2) })} className="rounded-lg border border-[#d9c9ee] bg-white px-2 py-2 text-center hover:border-primary">
+                                                <span className="block text-[10px] text-text-muted">+{porcentaje}%</span>
+                                                <strong className="block text-sm text-primary">Bs. {sugerencia.toFixed(2)}</strong>
+                                            </button>
+                                        );
+                                    })}
                                 </div>
-                            </details>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label htmlFor="precio-promocional-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Precio promocional fijo</label>
+                                    <input id="precio-promocional-producto" type="number" min="0.01" step="0.01" value={formulario.precioPromocional} onChange={(event) => setFormulario({ ...formulario, precioPromocional: event.target.value })} className="input-grande" placeholder="Opcional" />
+                                </div>
+                                <div>
+                                    <label htmlFor="fecha-fin-promocion" className="mb-1 block text-sm font-semibold text-text-secondary">Hasta</label>
+                                    <input id="fecha-fin-promocion" type="date" value={formulario.fechaFinPromocion} onChange={(event) => setFormulario({ ...formulario, fechaFinPromocion: event.target.value })} className="input-grande" />
+                                </div>
+                            </div>
+
+                            <input type="hidden" value={formulario.fechaInicioPromocion} readOnly />
 
                             <div className="flex gap-2 pt-2">
                                 <button type="button" onClick={() => { setModalAbierto(false); setProductoEditadoId(null); setFormulario(formularioInicial()); }} className="btn-secundario flex-1">Cancelar</button>
