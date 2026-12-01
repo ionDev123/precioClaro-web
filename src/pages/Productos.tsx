@@ -318,14 +318,25 @@ function Productos() {
     }, [codigoRapidoAbierto, productosRegistrados]);
 
     const iniciarCamara = async () => {
-        if (!videoCamaraRef.current) return;
         setMensajeCodigo('Abriendo cámara…');
+        setModoCamara(true);
         try {
+            await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+            await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+            if (!videoCamaraRef.current) throw new Error('No se pudo preparar el visor de cámara.');
+            if (!navigator.mediaDevices?.getUserMedia) throw new Error('La cámara no está disponible en este navegador.');
+
             const { BrowserMultiFormatReader } = await import('@zxing/browser');
             lectorCamaraRef.current = new BrowserMultiFormatReader();
-            setModoCamara(true);
             const controles = await lectorCamaraRef.current.decodeFromConstraints(
-                { audio: false, video: { facingMode: { ideal: 'environment' } } },
+                {
+                    audio: false,
+                    video: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                    },
+                },
                 videoCamaraRef.current,
                 (resultado, error) => {
                     if (resultado) buscarCodigo(resultado.getText());
@@ -333,9 +344,15 @@ function Productos() {
                 },
             );
             controlesCamaraRef.current = controles as unknown as { stop(): void };
+            setMensajeCodigo('Cámara activa. Enfoca el código dentro del recuadro.');
         } catch (error) {
             setModoCamara(false);
-            setMensajeCodigo(error instanceof Error ? error.message : 'No se pudo iniciar la cámara.');
+            const mensaje = error instanceof DOMException && error.name === 'NotAllowedError'
+                ? 'Permiso de cámara denegado. Actívalo en la configuración del navegador.'
+                : error instanceof DOMException && error.name === 'NotFoundError'
+                    ? 'No se encontró una cámara disponible.'
+                    : error instanceof Error ? error.message : 'No se pudo iniciar la cámara.';
+            setMensajeCodigo(mensaje);
         }
     };
 
