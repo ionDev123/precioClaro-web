@@ -5,6 +5,17 @@ import { useBaseDatos } from '../data/baseDatosStore';
 
 const fechaHoy = () => new Date().toISOString().slice(0, 10);
 
+const crossOriginSiEsExterna = (src: string | undefined) => {
+  if (!src || src.startsWith('data:') || src.startsWith('blob:')) return undefined;
+  try {
+    return new URL(src, window.location.href).origin === window.location.origin
+      ? undefined
+      : 'anonymous' as const;
+  } catch {
+    return undefined;
+  }
+};
+
 export default function Ofertas() {
   const { baseDatos } = useBaseDatos();
   const previewRef = useRef<HTMLDivElement>(null);
@@ -33,13 +44,59 @@ export default function Ofertas() {
   const crearImagen = async () => {
     if (!previewRef.current) throw new Error('No se pudo preparar la vista previa.');
     setGenerando(true);
+    let host: HTMLDivElement | null = null;
+
     try {
-      return await toPng(previewRef.current, {
+      const rect = previewRef.current.getBoundingClientRect();
+      const width = Math.round(rect.width);
+      const height = Math.round(rect.height);
+
+      host = document.createElement('div');
+      host.style.position = 'fixed';
+      host.style.left = '0';
+      host.style.top = '0';
+      host.style.width = `${width}px`;
+      host.style.height = `${height}px`;
+      host.style.overflow = 'hidden';
+      host.style.pointerEvents = 'none';
+      host.style.opacity = '0';
+      host.style.zIndex = '-1';
+
+      const clon = previewRef.current.cloneNode(true) as HTMLDivElement;
+      clon.style.margin = '0';
+      clon.style.width = `${width}px`;
+      clon.style.maxWidth = `${width}px`;
+      clon.style.height = `${height}px`;
+      clon.style.transform = 'none';
+      host.appendChild(clon);
+      document.body.appendChild(host);
+
+      const imagenes = Array.from(clon.querySelectorAll('img'));
+      await Promise.all(imagenes.map(async (imagen) => {
+        if (!imagen.complete) {
+          await new Promise<void>((resolve, reject) => {
+            imagen.addEventListener('load', () => resolve(), { once: true });
+            imagen.addEventListener('error', () => reject(new Error('No se pudo cargar la imagen del producto.')), { once: true });
+          });
+        }
+        if (imagen.complete && imagen.naturalWidth === 0) {
+          throw new Error('La imagen del producto no está disponible para exportar.');
+        }
+        if (typeof imagen.decode === 'function') await imagen.decode();
+      }));
+
+      return await toPng(clon, {
         pixelRatio: 2,
-        cacheBust: true,
         backgroundColor: '#ffffff',
+        width,
+        height,
+        style: {
+          margin: '0',
+          transform: 'none',
+        },
       });
     } finally {
+      host?.remove();
       setGenerando(false);
     }
   };
@@ -96,7 +153,7 @@ export default function Ofertas() {
         <p className="mt-1 text-sm text-text-secondary">Diseña una promoción válida y verifica el margen antes de publicar.</p>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <section className="card h-fit" aria-label="Configuración de oferta">
           <h2 className="mb-4 text-base font-bold text-text-primary">Configuración</h2>
           <div className="space-y-4">
@@ -145,12 +202,14 @@ export default function Ofertas() {
 
         <section>
           <h2 className="mb-3 text-base font-bold text-text-primary">Vista previa</h2>
-          <div ref={previewRef} className="mx-auto max-w-xl overflow-hidden rounded-2xl border border-[#d9cce6] bg-white shadow-card">
-            {producto.imagen && <img src={producto.imagen} alt="" className="h-52 w-full object-cover" />}
+          <div ref={previewRef} className="mx-auto max-w-[560px] overflow-hidden rounded-2xl border border-[#d9cce6] bg-white shadow-card">
+            {producto.imagen && (
+              <img src={producto.imagen} alt={producto.nombre} crossOrigin={crossOriginSiEsExterna(producto.imagen)} className="h-96 w-full bg-[#eee7f5] object-cover object-center" />
+            )}
             <div className="bg-gradient-to-br from-[#7046a6] to-[#4c2f75] p-7 text-center text-white">
               <p className="mb-3 text-xs font-bold uppercase tracking-[0.25em] text-[#eadffa]">Precio Claro · Oferta especial</p>
               <h3 className="mx-auto max-w-sm text-3xl font-black leading-tight">{producto.nombre}</h3>
-              <div className="mt-6 rounded-xl bg-white/10 p-5 backdrop-blur-sm">
+              <div className="mt-6 rounded-xl bg-white/15 p-5">
                 <p className="text-sm line-through opacity-70">Antes Bs. {producto.precio.toFixed(2)}</p>
                 <p className="mt-1 text-5xl font-black">Bs. {precioOferta.toFixed(2)}</p>
                 <p className="mt-2 inline-flex rounded-full bg-white px-3 py-1 text-sm font-black text-primary">AHORRA {descuento}%</p>
