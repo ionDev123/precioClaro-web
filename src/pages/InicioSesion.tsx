@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { ArrowRight, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import SliderCaptcha from 'rc-slider-captcha';
 import { createPuzzle } from 'create-puzzle';
 
@@ -65,21 +65,36 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
   };
 
   return (
-    <main className="min-h-screen bg-[#f7f5fa] p-4 text-[#2d2638] sm:p-8">
-      <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl overflow-hidden rounded-2xl border border-[#e5ddec] bg-white shadow-[0_24px_70px_rgba(58,38,78,0.12)] lg:grid-cols-[1fr_0.92fr]">
+    <main className="min-h-screen bg-[#f7f5fa] p-4 font-[Montserrat] text-[#202454] sm:p-8">
+      <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl overflow-hidden rounded-3xl border border-[#e5ddec] bg-white shadow-[0_24px_70px_rgba(32,36,84,0.12)] lg:grid-cols-[0.92fr_1fr]">
+        <aside className="relative hidden flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#202454] via-[#34307a] to-[#9462e7] px-12 lg:flex">
+          <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full border-[52px] border-white/5" />
+          <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full border-[70px] border-white/5" />
+
+          <div className="relative flex flex-col items-center text-center">
+            <div className="flex h-36 w-36 items-center justify-center rounded-[32px] border border-white/30 bg-white p-4 shadow-[0_24px_60px_rgba(14,18,72,0.32)]">
+              <img src="/favicon.svg" alt="Precio Claro" className="h-full w-full object-contain" />
+            </div>
+            <h1 className="mt-8 text-4xl font-extrabold tracking-tight text-white">Precio Claro</h1>
+            <p className="mt-4 max-w-sm text-sm leading-7 text-white/75">
+              Organiza tus productos, controla tus precios y administra tu tienda desde un solo lugar.
+            </p>
+          </div>
+        </aside>
+
         <section className="flex items-center justify-center px-6 py-10 sm:px-12 lg:px-16">
           <div className="w-full max-w-md">
-            <div className="mb-12 flex items-center gap-3">
+            <div className="mb-9 flex items-center gap-3 lg:hidden">
               <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-[#dce0f0] bg-white shadow-sm">
                 <img src="/favicon.svg" alt="Precio Claro" className="h-full w-full object-contain p-1" />
               </span>
-              <span className="text-lg font-bold">Precio Claro</span>
+              <span className="text-xl font-extrabold text-[#202454]">Precio Claro</span>
             </div>
 
-            <p className="mb-3 text-xs font-bold uppercase text-[#7046a6]">Acceso a tu negocio</p>
-            <h1 className="text-3xl font-bold leading-tight text-[#2d2638] sm:text-4xl">
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-[#9462e7]">Acceso a tu negocio</p>
+            <h2 className="text-3xl font-extrabold leading-tight text-[#202454] sm:text-4xl">
               Qué bueno tenerte de vuelta
-            </h1>
+            </h2>
             <p className="mt-3 text-sm leading-6 text-[#6e6479]">
               Ingresa tus datos para continuar con la gestión de tu tienda.
             </p>
@@ -97,7 +112,7 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
                   value={correo}
                   onChange={(event) => setCorreo(event.target.value)}
                   placeholder="nombre@tienda.com"
-                  className="w-full rounded-lg border border-[#d8cde5] bg-white px-4 py-3 text-sm text-[#2d2638] outline-none transition focus:border-[#7046a6] focus:ring-4 focus:ring-[#7046a6]/10"
+                  className="w-full rounded-xl border border-[#d8cde5] bg-white px-4 py-3.5 text-sm text-[#202454] outline-none transition focus:border-[#9462e7] focus:ring-4 focus:ring-[#9462e7]/10"
                 />
               </div>
 
@@ -118,13 +133,13 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
                     value={contrasena}
                     onChange={(event) => setContrasena(event.target.value)}
                     placeholder="Escribe tu contraseña"
-                    className="w-full rounded-lg border border-[#d8cde5] bg-white px-4 py-3 pr-12 text-sm text-[#2d2638] outline-none transition focus:border-[#7046a6] focus:ring-4 focus:ring-[#7046a6]/10"
+                    className="w-full rounded-xl border border-[#d8cde5] bg-white px-4 py-3.5 pr-12 text-sm text-[#202454] outline-none transition focus:border-[#9462e7] focus:ring-4 focus:ring-[#9462e7]/10"
                   />
                   <button
                     type="button"
                     onClick={() => setMostrarContrasena(!mostrarContrasena)}
                     aria-label={mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-[#81758e] hover:text-[#7046a6]"
+                    className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-[#81758e] hover:text-[#9462e7]"
                   >
                     {mostrarContrasena ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
@@ -132,7 +147,7 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
               </div>
 
               {error && (
-                <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+                <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
                   {error}
                 </p>
               )}
@@ -140,7 +155,7 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
               <button
                 type="submit"
                 disabled={ahora < bloqueadoHasta || cargando}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#7046a6] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#573883] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7046a6]"
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9462e7] px-4 py-3.5 text-sm font-bold text-white shadow-[0_10px_24px_rgba(148,98,231,0.22)] transition hover:bg-[#202454] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9462e7]"
               >
                 {ahora < bloqueadoHasta ? `Bloqueado ${Math.ceil((bloqueadoHasta - ahora) / 1000)} s` : cargando ? 'Verificando...' : 'Iniciar sesión'}
                 <ArrowRight size={17} aria-hidden="true" />
@@ -148,41 +163,19 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
             </form>
 
             <div className="mt-5 text-center">
-              <a href="/recuperar-contrasena" className="text-sm font-semibold text-[#7046a6] hover:underline">
+              <a href="/recuperar-contrasena" className="text-sm font-semibold text-[#9462e7] hover:underline">
                 ¿Olvidaste tu contraseña?
               </a>
             </div>
 
-            <div className="mt-8 flex gap-3 rounded-lg border border-[#e5ddec] bg-[#f7f4fa] p-3">
-              <LockKeyhole size={18} className="mt-0.5 shrink-0 text-[#7046a6]" aria-hidden="true" />
+            <div className="mt-8 flex gap-3 rounded-xl border border-[#e5ddec] bg-[#f7f4fa] p-3">
+              <LockKeyhole size={18} className="mt-0.5 shrink-0 text-[#9462e7]" aria-hidden="true" />
               <p className="text-xs leading-5 text-[#6e6479]">
-                Acceso verificado por el servidor. El CAPTCHA es solo una medida adicional del navegador; la autenticación y el bloqueo de intentos se validan en el backend.
+                Acceso verificado por el servidor. El CAPTCHA es una medida adicional de seguridad del navegador.
               </p>
             </div>
           </div>
         </section>
-
-        <aside className="relative hidden min-h-[680px] overflow-hidden bg-[#38284d] lg:block">
-          <img
-            src="/productos/leche.jpg"
-            alt="Productos frescos de tienda"
-            className="absolute inset-0 h-full w-full object-cover opacity-65"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#281a38]/95 via-[#281a38]/25 to-[#281a38]/10" />
-          <div className="absolute left-10 top-10 flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur-sm">
-            <ShieldCheck size={15} aria-hidden="true" />
-            Tu tienda, mejor organizada
-          </div>
-          <div className="absolute inset-x-10 bottom-10">
-            <p className="text-sm font-semibold text-[#e2d2f3]">PRECIO CLARO</p>
-            <h2 className="mt-3 max-w-md text-3xl font-bold leading-tight text-white">
-              Cada producto bajo control. Cada precio más claro.
-            </h2>
-            <p className="mt-3 max-w-md text-sm leading-6 text-white/75">
-              Inventario y precios de tu negocio reunidos en un solo lugar.
-            </p>
-          </div>
-        </aside>
       </div>
 
       {puzzleAbierto && (
