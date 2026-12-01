@@ -8,7 +8,7 @@ interface NavbarProps {
 }
 
 function Navbar({ usuario, onToggleSidebar, onCerrarSesion }: NavbarProps) {
-  const { estadoBackend } = useBaseDatos();
+  const { estadoBackend, detalleConexion } = useBaseDatos();
   return (
     <header className="sticky top-0 z-30 border-b border-[#e5ddec] bg-white/95 backdrop-blur">
       <div className="flex min-h-16 items-center justify-between px-3 sm:px-5">
@@ -31,8 +31,8 @@ function Navbar({ usuario, onToggleSidebar, onCerrarSesion }: NavbarProps) {
 
         <div className="flex items-center gap-3">
           <span className="hidden items-center gap-2 rounded-full border border-[#e5ddec] px-3 py-1.5 text-xs font-medium text-[#5e536a] sm:inline-flex">
-            <span className={`h-2 w-2 rounded-full ${estadoBackend === 'conectado' ? 'bg-emerald-500' : estadoBackend === 'conectando' ? 'animate-pulse bg-amber-500' : 'bg-rose-500'}`} />
-            {estadoBackend === 'conectado' ? 'PostgreSQL conectada' : estadoBackend === 'conectando' ? 'Conectando...' : estadoBackend === 'conflicto' ? 'Conflicto de datos' : 'Modo local'}
+            <span className={`h-2 w-2 rounded-full ${estadoBackend === 'conectado' ? 'bg-emerald-500' : estadoBackend === 'conectando' || estadoBackend === 'sincronizando' ? 'animate-pulse bg-amber-500' : 'bg-rose-500'}`} />
+            {estadoBackend === 'conectado' ? 'PostgreSQL conectada' : estadoBackend === 'conectando' ? 'Conectando...' : estadoBackend === 'sincronizando' ? 'Sincronizando...' : estadoBackend === 'conflicto' ? 'Conflicto de datos' : detalleConexion}
           </span>
           <span className="hidden max-w-40 truncate text-sm font-medium text-text-secondary md:inline" title={usuario}>{usuario}</span>
           <button

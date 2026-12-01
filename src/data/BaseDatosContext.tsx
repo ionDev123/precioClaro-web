@@ -58,6 +58,7 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
   const [estadoBackend, setEstadoBackend] = useState<EstadoBackend>('conectando');
   const [revisionLocal, setRevisionLocal] = useState(0);
   const [revisionRemota, setRevisionRemota] = useState<number | null>(null);
+  const [detalleConexion, setDetalleConexion] = useState('Conectando con la API...');
   const [sincronizacionLista, setSincronizacionLista] = useState(false);
   const revisionRef = useRef(0);
   const snapshotGuardadoRef = useRef('');
@@ -65,6 +66,7 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
 
   const recargarDatosRemotos = async () => {
     setEstadoBackend('conectando');
+    setDetalleConexion('Consultando el servidor PostgreSQL...');
     try {
       const respuesta = await fetch('/api/data', { credentials: 'same-origin' });
       if (!respuesta.ok) throw new Error('No se pudo leer la base de datos del servidor.');
@@ -74,6 +76,7 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
       setRevisionRemota(remoto.revision);
 
       if (remoto.initialized) {
+        setDetalleConexion('Conectado correctamente.');
         snapshotGuardadoRef.current = JSON.stringify(remoto.data);
         setBaseDatos(remoto.data);
         setEstadoBackend('conectado');
@@ -87,6 +90,7 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.warn('No se pudieron recargar los datos remotos:', error);
+      setDetalleConexion('No se pudo alcanzar la API o la sesión no está disponible.');
       setEstadoBackend('sin-conexion');
     }
   };
@@ -111,7 +115,7 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
         setRevisionRemota(remoto.revision);
 
         if (remoto.initialized) {
-          revisionRef.current = remoto.revision;
+          setDetalleConexion('Conectado correctamente.');
           snapshotGuardadoRef.current = JSON.stringify(remoto.data);
           setBaseDatos(remoto.data);
         } else {
@@ -134,6 +138,7 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (activo) {
           console.warn('Precio Claro continúa en modo local:', error);
+          setDetalleConexion('No se pudo alcanzar la API o la sesión no está disponible.');
           setEstadoBackend('sin-conexion');
         }
       } finally {
@@ -219,6 +224,7 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
       estadoBackend,
       revisionLocal,
       revisionRemota,
+      detalleConexion,
       actualizarBaseDatos,
       restablecerBaseDatos,
       recargarDatosRemotos,

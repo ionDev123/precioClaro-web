@@ -102,13 +102,27 @@ function Productos() {
         setModalAbierto(true);
     };
 
-    const cambiarEstadoArchivado = (id: number) => {
-        actualizarBaseDatos((actual) => ({
-            ...actual,
-            productosArchivados: actual.productosArchivados.includes(id)
-                ? actual.productosArchivados.filter((productoId) => productoId !== id)
-                : [...actual.productosArchivados, id],
-        }));
+    const cambiarEstadoArchivado = async (id: number) => {
+        const estabaArchivado = baseDatos.productosArchivados.includes(id);
+        try {
+            const respuesta = await fetch(`/api/inventory/products/${id}/${estabaArchivado ? 'restore' : 'archive'}`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+            });
+            if (!respuesta.ok) {
+                const error = await respuesta.json().catch(() => null) as { message?: string } | null;
+                throw new Error(error?.message ?? 'No se pudo cambiar el estado del producto.');
+            }
+            actualizarBaseDatos((actual) => ({
+                ...actual,
+                productosArchivados: estabaArchivado
+                    ? actual.productosArchivados.filter((productoId) => productoId !== id)
+                    : [...actual.productosArchivados.filter((productoId) => productoId !== id), id],
+            }));
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : 'No se pudo cambiar el estado del producto.');
+        }
     };
 
     const cambiarCantidadTicket = (id: number, cantidad: number) => {
@@ -175,7 +189,7 @@ function Productos() {
         pdf.save(`listado-productos-${new Date().toISOString().slice(0, 10)}.pdf`);
     };
 
-    const registrarProducto = (event: FormEvent<HTMLFormElement>) => {
+    const registrarProducto = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
         const costoNumerico = Number(formulario.costo);
@@ -205,15 +219,32 @@ function Productos() {
             codigoBarras: formulario.codigoBarras.trim(),
         };
 
-        actualizarBaseDatos((actual) => ({
-            ...actual,
-            productos: productoEditadoId === null
-                ? [...actual.productos, nuevoProducto]
-                : actual.productos.map((producto) => producto.id === productoEditadoId ? nuevoProducto : producto),
-        }));
-        setFormulario(formularioInicial());
-        setProductoEditadoId(null);
-        setModalAbierto(false);
+        try {
+            const respuesta = await fetch(productoEditadoId === null
+                ? '/api/inventory/products'
+                : `/api/inventory/products/${productoEditadoId}`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(nuevoProducto),
+            });
+            if (!respuesta.ok) {
+                const error = await respuesta.json().catch(() => null) as { message?: string } | null;
+                throw new Error(error?.message ?? 'No se pudo registrar el producto.');
+            }
+            const productoGuardado = await respuesta.json() as Producto;
+            actualizarBaseDatos((actual) => ({
+                ...actual,
+                productos: productoEditadoId === null
+                    ? [...actual.productos, productoGuardado]
+                    : actual.productos.map((producto) => producto.id === productoEditadoId ? productoGuardado : producto),
+            }));
+            setFormulario(formularioInicial());
+            setProductoEditadoId(null);
+            setModalAbierto(false);
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : 'No se pudo registrar el producto.');
+        }
     };
 
     const buscarCodigoEscaneado = (event: FormEvent<HTMLFormElement>) => {

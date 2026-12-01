@@ -30,6 +30,7 @@ export interface ContextoBaseDatos {
   estadoBackend: EstadoBackend;
   revisionLocal: number;
   revisionRemota: number | null;
+  detalleConexion: string;
   actualizarBaseDatos: (siguiente: BaseDatos | ((actual: BaseDatos) => BaseDatos)) => void;
   restablecerBaseDatos: () => void;
   recargarDatosRemotos: () => Promise<void>;

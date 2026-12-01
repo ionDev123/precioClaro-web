@@ -36,7 +36,7 @@ const menuItems = [
 
 function Sidebar({ rol, isOpen, onClose }: SidebarProps) {
   const location = useLocation();
-  const { estadoBackend } = useBaseDatos();
+  const { estadoBackend, detalleConexion } = useBaseDatos();
   const visibleItems = menuItems.filter((item) => {
     if (item.ownerOnly && rol !== 'owner') return false;
     if (item.managerOnly && rol !== 'manager' && rol !== 'owner') return false;
@@ -96,8 +96,13 @@ function Sidebar({ rol, isOpen, onClose }: SidebarProps) {
           <p className="text-xs font-semibold text-[#40374d]">Precio Claro</p>
           <p className="mt-1 flex items-center gap-1.5 text-[11px] text-[#81758e]">
             <span className={`h-2 w-2 rounded-full ${estadoBackend === 'conectado' ? 'bg-emerald-500' : estadoBackend === 'conectando' ? 'animate-pulse bg-amber-500' : 'bg-rose-500'}`} aria-hidden="true" />
-            {estadoBackend === 'conectado' ? 'Base de datos conectada' : estadoBackend === 'conectando' ? 'Conectando base de datos' : estadoBackend === 'conflicto' ? 'Conflicto · recarga necesaria' : 'Modo local · API no disponible'}
+            {estadoBackend === 'conectado' ? 'Base de datos conectada' : estadoBackend === 'conectando' ? 'Conectando base de datos' : estadoBackend === 'sincronizando' ? 'Sincronizando datos' : estadoBackend === 'conflicto' ? 'Conflicto · recarga necesaria' : detalleConexion}
           </p>
+          {estadoBackend === 'conectado' && detalleConexion && (
+            <p className="mt-1 text-xs text-[#40374d]">
+              {detalleConexion}
+            </p>
+          )}
         </div>
       </aside>
     </>
