@@ -7,7 +7,7 @@ function HistorialPrecios() {
   const { baseDatos } = useBaseDatos();
   const producto = baseDatos.productos.find((p) => p.id === Number(productoId));
   const historialPrecios = baseDatos.historialPrecios.filter((item) =>
-    item.productoId === Number(productoId) || (item.productoId === undefined && Number(productoId) === 1),
+    item.productoId === Number(productoId),
   );
 
   if (!producto) {
@@ -30,27 +30,49 @@ function HistorialPrecios() {
         <h2 className="text-lg font-bold text-text-primary mb-3">
           Evolución de precios
         </h2>
-        <div className="bg-surface rounded-lg p-4 mb-4">
-          <div className="flex items-end gap-2 h-40">
-            {historialPrecios
-              .slice()
-              .reverse()
-              .map((h) => {
-                const altura = (h.precio / 3) * 100;
-                return (
-                  <div key={h.id} className="flex-1 flex flex-col items-center">
-                    <div
-                      className="w-full bg-primary rounded-t"
-                      style={{ height: `${altura}%` }}
-                    />
-                    <span className="text-xs text-text-secondary mt-1">
-                      Bs. {h.precio.toFixed(2)}
-                    </span>
-                  </div>
-                );
-              })}
+        {historialPrecios.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-dark-border bg-surface px-5 py-10 text-center">
+            <p className="font-bold text-text-primary">Sin cambios registrados</p>
+            <p className="mt-1 text-sm text-text-secondary">El gráfico aparecerá después de registrar una compra o actualizar el precio.</p>
           </div>
-        </div>
+        ) : (
+          <div className="mb-4 rounded-xl border border-dark-border bg-surface p-4">
+            {(() => {
+              const valores = historialPrecios.map((item) => item.precio).filter((precio) => Number.isFinite(precio));
+              const minimo = valores.length ? Math.min(...valores) : 0;
+              const maximo = valores.length ? Math.max(...valores) : 1;
+              const rango = Math.max(maximo - minimo, 1);
+              return (
+                <>
+                  <div className="mb-3 flex justify-between text-xs text-text-muted">
+                    <span>Máximo Bs. {maximo.toFixed(2)}</span>
+                    <span>Mínimo Bs. {minimo.toFixed(2)}</span>
+                  </div>
+                  <div className="flex h-44 items-end gap-3 border-b border-l border-dark-border px-3 pb-0">
+                    {historialPrecios.slice().reverse().map((h) => {
+                      const altura = 20 + ((h.precio - minimo) / rango) * 75;
+                      return (
+                        <div key={h.id} className="flex h-full min-w-12 flex-1 flex-col items-center justify-end">
+                          <span className="mb-1 text-xs font-bold text-primary">Bs. {h.precio.toFixed(2)}</span>
+                          <div
+                            className="w-full max-w-16 rounded-t-lg bg-gradient-to-t from-primary-dark to-primary shadow-sm"
+                            style={{ height: `${Math.max(10, altura)}%` }}
+                            title={`${h.fecha}: Bs. ${h.precio.toFixed(2)} · margen ${h.margen}%`}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 flex gap-3 px-3 text-xs text-text-muted">
+                    {historialPrecios.slice().reverse().map((h) => (
+                      <div key={h.id} className="min-w-12 flex-1 text-center">{h.fecha.slice(5)}</div>
+                    ))}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        )}
       </div>
 
       <div className="card">

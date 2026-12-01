@@ -60,8 +60,11 @@ function Layout() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: correo, password: contrasena }),
     });
-    const resultado = await respuesta.json() as { user?: { email: string; role: 'owner' | 'manager' | 'staff' }; error?: string };
-    if (!respuesta.ok || !resultado.user) throw new Error(resultado.error ?? 'No se pudo iniciar sesión.');
+    const resultado = await respuesta.json() as { user?: { email: string; role: 'owner' | 'manager' | 'staff' }; error?: string; message?: string };
+    if (!respuesta.ok || !resultado.user) {
+      if (respuesta.status === 429) throw new Error('Demasiados intentos. Espera unos minutos antes de volver a iniciar sesión.');
+      throw new Error(resultado.error ?? resultado.message ?? 'No se pudo iniciar sesión.');
+    }
     setUsuario(resultado.user.email);
     setRol(resultado.user.role);
     setEstadoSesion('activa');

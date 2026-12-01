@@ -207,8 +207,8 @@ export const compras: Compra[] = [
 ];
 
 export const historialPrecios: HistorialPrecio[] = [
-  { id: 1, fecha: "2026-07-15", precio: 2.50, margen: 26, proveedor: "Distribuidora Alimenticia" },
-  { id: 2, fecha: "2026-07-10", precio: 2.30, margen: 22, proveedor: "Distribuidora Alimenticia" },
-  { id: 3, fecha: "2026-07-01", precio: 2.10, margen: 18, proveedor: "Mayorista del Sur" },
-  { id: 4, fecha: "2026-06-20", precio: 1.90, margen: 14, proveedor: "Distribuidora Alimenticia" }
+  { id: 1, productoId: 1, fecha: "2026-07-15", precio: 2.50, margen: 26, proveedor: "Distribuidora Alimenticia" },
+  { id: 2, productoId: 1, fecha: "2026-07-10", precio: 2.30, margen: 22, proveedor: "Distribuidora Alimenticia" },
+  { id: 3, productoId: 1, fecha: "2026-07-01", precio: 2.10, margen: 18, proveedor: "Mayorista del Sur" },
+  { id: 4, productoId: 1, fecha: "2026-06-20", precio: 1.90, margen: 14, proveedor: "Distribuidora Alimenticia" }
 ];
