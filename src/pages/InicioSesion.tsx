@@ -72,10 +72,10 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
           <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full border-[70px] border-white/5" />
 
           <div className="relative flex flex-col items-center text-center">
-            <div className="flex h-[180px] w-[180px] items-center justify-center rounded-[40px] border border-white/30 bg-white p-5 shadow-[0_24px_60px_rgba(14,18,72,0.32)]">
+            <div className="flex h-[314px] w-[314px] items-center justify-center rounded-[40px] border border-white/30 bg-white p-5 shadow-[0_24px_60px_rgba(14,18,72,0.32)]">
               <img src="/favicon.svg" alt="Precio Claro" className="h-full w-full object-contain" />
             </div>
-            <h1 className="mt-8 text-4xl font-extrabold tracking-tight text-white">Precio Claro</h1>
+            <h1 className="mt-8 text-6xl font-extrabold tracking-tight text-white sm:text-7xl">PRECIO CLARO</h1>
             <p className="mt-4 max-w-sm text-sm leading-7 text-white/75">
               Organiza tus productos, controla tus precios y administra tu tienda desde un solo lugar.
             </p>
