@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Search, Plus, Save, X, ImagePlus, Pencil, Archive, ArchiveRestore, Printer, Minus, FileText } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Search, Plus, Save, X, ImagePlus, Pencil, Archive, ArchiveRestore, Printer, Minus, FileText, ScanLine } from "lucide-react";
 import ProductoCard from "../components/ProductoCard";
 import {
     categorias,
@@ -8,12 +8,12 @@ import {
     type Producto,
 } from "../data/datosPrueba";
 import { useBaseDatos } from "../data/baseDatosStore";
+import { useRole } from "../components/RoleAccess";
 
 const filtros = [
     { id: "todos", label: "Todos" },
-    { id: "verde", label: "Sin vencer" },
-    { id: "amarillo", label: "Próximos" },
-    { id: "rojo", label: "Urgentes" },
+    { id: "normal", label: "Stock suficiente" },
+    { id: "bajo", label: "Stock bajo" },
 ];
 
 type FormularioProducto = {
@@ -26,8 +26,6 @@ type FormularioProducto = {
     margen: string;
     stock: string;
     stockMinimo: string;
-    tieneVencimiento: boolean;
-    fechaVencimiento: string;
 };
 
 const formularioInicial = (): FormularioProducto => ({
@@ -40,8 +38,6 @@ const formularioInicial = (): FormularioProducto => ({
     margen: "30",
     stock: "0",
     stockMinimo: "0",
-    tieneVencimiento: false,
-    fechaVencimiento: "",
 });
 
 async function comprimirImagen(file: File): Promise<string> {
@@ -64,6 +60,8 @@ async function comprimirImagen(file: File): Promise<string> {
 
 function Productos() {
     const { baseDatos, actualizarBaseDatos } = useBaseDatos();
+    const role = useRole();
+    const navigate = useNavigate();
     const productosRegistrados = baseDatos.productos;
     const productosEliminados = baseDatos.productosArchivados;
     const [busqueda, setBusqueda] = useState("");
@@ -72,6 +70,9 @@ function Productos() {
     const [modalAbierto, setModalAbierto] = useState(false);
     const [searchParams, setSearchParams] = useSearchParams();
     const [ticketAbierto, setTicketAbierto] = useState(false);
+    const [codigoRapidoAbierto, setCodigoRapidoAbierto] = useState(false);
+    const [codigoRapido, setCodigoRapido] = useState("");
+    const [mensajeCodigo, setMensajeCodigo] = useState("");
     const [cantidadesTicket, setCantidadesTicket] = useState<Record<number, number>>({});
     const [formulario, setFormulario] = useState<FormularioProducto>(formularioInicial);
     const [productoEditadoId, setProductoEditadoId] = useState<number | null>(null);
@@ -79,7 +80,11 @@ function Productos() {
     const productosFiltrados = productosRegistrados
         .filter((producto) => productosEliminados.includes(producto.id) === mostrarArchivados)
         .filter((p) => p.nombre.toLowerCase().includes(busqueda.toLowerCase()))
-        .filter((p) => filtro === "todos" || p.estado === filtro);
+        .filter((p) => filtro === "todos" || (filtro === "bajo" ? p.stock <= p.stockMinimo : p.stock > p.stockMinimo));
+
+    const productosStockBajo = productosRegistrados.filter((producto) =>
+        !productosEliminados.includes(producto.id) && producto.stock <= producto.stockMinimo,
+    );
 
     const editarProducto = (producto: Producto) => {
         setProductoEditadoId(producto.id);
@@ -93,8 +98,6 @@ function Productos() {
             margen: String(producto.margen),
             stock: String(producto.stock),
             stockMinimo: String(producto.stockMinimo),
-            tieneVencimiento: producto.tieneVencimiento,
-            fechaVencimiento: producto.fechaVencimiento ?? "",
         });
         setModalAbierto(true);
     };
@@ -175,36 +178,10 @@ function Productos() {
     const registrarProducto = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
-        const fechaVencida =
-            formulario.tieneVencimiento &&
-            formulario.fechaVencimiento < new Date().toISOString().split("T")[0];
-
-        if (
-            fechaVencida &&
-            !window.confirm(
-                "La fecha de vencimiento ya pasó. ¿Quieres registrar el producto de todos modos?",
-            )
-        ) {
-            return;
-        }
-
         const costoNumerico = Number(formulario.costo);
         const margenNumerico = Number(formulario.margen);
-        const diasParaVencer = formulario.fechaVencimiento
-            ? Math.ceil(
-                  (new Date(`${formulario.fechaVencimiento}T00:00:00`).getTime() -
-                      Date.now()) /
-                      86400000,
-              )
-            : null;
-        const estado =
-            !formulario.tieneVencimiento || !formulario.fechaVencimiento
-                ? "verde"
-                : diasParaVencer !== null && diasParaVencer <= 3
-                  ? "rojo"
-                  : diasParaVencer !== null && diasParaVencer <= 10
-                    ? "amarillo"
-                    : "verde";
+                const stockNuevo = Number(formulario.stock);
+                const stockMinimoNuevo = Number(formulario.stockMinimo);
 
         const nuevoProducto: Producto = {
             id: productoEditadoId ?? Math.max(
@@ -217,18 +194,12 @@ function Productos() {
             precio: costoNumerico * (1 + margenNumerico / 100),
             costoPromedio: costoNumerico,
             margen: margenNumerico,
-            stock: Number(formulario.stock),
-            stockMinimo: Number(formulario.stockMinimo),
-            tieneVencimiento: formulario.tieneVencimiento,
-            fechaVencimiento:
-                formulario.tieneVencimiento && formulario.fechaVencimiento
-                    ? formulario.fechaVencimiento
-                    : null,
-            diasParaVencer:
-                formulario.tieneVencimiento && formulario.fechaVencimiento
-                    ? diasParaVencer
-                    : null,
-            estado,
+            stock: stockNuevo,
+            stockMinimo: stockMinimoNuevo,
+            tieneVencimiento: false,
+            fechaVencimiento: null,
+            diasParaVencer: null,
+            estado: stockNuevo <= stockMinimoNuevo ? "rojo" : "verde",
             lote: `LOTE-${String(productosRegistrados.length + 1).padStart(5, "0")}`,
             proveedor: formulario.proveedor,
             codigoBarras: formulario.codigoBarras.trim(),
@@ -245,6 +216,25 @@ function Productos() {
         setModalAbierto(false);
     };
 
+    const buscarCodigoEscaneado = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const codigo = codigoRapido.trim();
+        if (!codigo) return;
+        const existente = productosRegistrados.find((producto) => producto.codigoBarras === codigo);
+        if (existente) {
+            setCodigoRapidoAbierto(false);
+            setCodigoRapido("");
+            navigate(`/productos/${existente.id}`);
+            return;
+        }
+        setFormulario({ ...formularioInicial(), codigoBarras: codigo });
+        setProductoEditadoId(null);
+        setCodigoRapidoAbierto(false);
+        setModalAbierto(true);
+        setCodigoRapido("");
+        setMensajeCodigo("");
+    };
+
     useEffect(() => {
         if (searchParams.get("nuevo") !== "1") return;
         setFormulario(formularioInicial());
@@ -256,6 +246,18 @@ function Productos() {
     return (
         <div>
             <h1 className="titulo-pantalla">Productos</h1>
+
+            {productosStockBajo.length > 0 && !mostrarArchivados && (
+                <section role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3">
+                    <div>
+                        <p className="font-bold text-rose-900">{productosStockBajo.length} productos necesitan reposición</p>
+                        <p className="mt-0.5 text-sm text-rose-800">El stock está en el mínimo o por debajo.</p>
+                    </div>
+                    <button type="button" onClick={() => setFiltro(filtro === "bajo" ? "todos" : "bajo")} className="rounded-md border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-900 hover:bg-rose-100">
+                        {filtro === "bajo" ? "Ver todos" : "Ver stock bajo"}
+                    </button>
+                </section>
+            )}
 
             <div className="mb-4 flex flex-col gap-2 sm:flex-row">
                 <div className="flex-1 relative">
@@ -273,6 +275,9 @@ function Productos() {
                 </div>
                 <button type="button" onClick={() => setTicketAbierto(true)} className="btn-secundario inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap">
                     <Printer size={18} aria-hidden="true" /> Imprimir listado
+                </button>
+                <button type="button" onClick={() => { setMensajeCodigo(""); setCodigoRapidoAbierto(true); }} className="btn-secundario inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap">
+                    <ScanLine size={18} aria-hidden="true" /> Leer código
                 </button>
             </div>
 
@@ -292,14 +297,14 @@ function Productos() {
                 ))}
             </div>
 
-            <div className="mb-4 flex gap-2 border-b border-dark-border">
+            {role !== 'staff' && <div className="mb-4 flex gap-2 border-b border-dark-border">
                 <button type="button" onClick={() => setMostrarArchivados(false)} className={`border-b-2 px-3 py-2 text-sm font-semibold ${!mostrarArchivados ? "border-primary text-primary" : "border-transparent text-text-secondary"}`}>
                     Activos
                 </button>
                 <button type="button" onClick={() => setMostrarArchivados(true)} className={`border-b-2 px-3 py-2 text-sm font-semibold ${mostrarArchivados ? "border-primary text-primary" : "border-transparent text-text-secondary"}`}>
                     Archivados ({productosEliminados.length})
                 </button>
-            </div>
+            </div>}
 
             <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {productosFiltrados.length > 0 ? (
@@ -307,13 +312,15 @@ function Productos() {
                         <div key={producto.id} className="min-w-0">
                             <ProductoCard producto={producto} />
                             <div className="flex border-x border-b border-dark-border bg-white">
-                                <button type="button" onClick={() => editarProducto(producto)} className="inline-flex flex-1 items-center justify-center gap-2 border-r border-dark-border px-3 py-2.5 text-sm font-semibold text-text-secondary hover:bg-dark-surface hover:text-primary">
-                                    <Pencil size={15} aria-hidden="true" /> Editar
-                                </button>
-                                <button type="button" onClick={() => cambiarEstadoArchivado(producto.id)} className="inline-flex flex-1 items-center justify-center gap-2 px-3 py-2.5 text-sm font-semibold text-text-secondary hover:bg-dark-surface hover:text-primary">
-                                    {mostrarArchivados ? <ArchiveRestore size={15} aria-hidden="true" /> : <Archive size={15} aria-hidden="true" />}
-                                    {mostrarArchivados ? "Restaurar" : "Archivar"}
-                                </button>
+                                {role !== 'staff' && <>
+                                    <button type="button" onClick={() => editarProducto(producto)} className="inline-flex flex-1 items-center justify-center gap-2 border-r border-dark-border px-3 py-2.5 text-sm font-semibold text-text-secondary hover:bg-dark-surface hover:text-primary">
+                                        <Pencil size={15} aria-hidden="true" /> Editar
+                                    </button>
+                                    <button type="button" onClick={() => cambiarEstadoArchivado(producto.id)} className="inline-flex flex-1 items-center justify-center gap-2 px-3 py-2.5 text-sm font-semibold text-text-secondary hover:bg-dark-surface hover:text-primary">
+                                        {mostrarArchivados ? <ArchiveRestore size={15} aria-hidden="true" /> : <Archive size={15} aria-hidden="true" />}
+                                        {mostrarArchivados ? "Restaurar" : "Archivar"}
+                                    </button>
+                                </>}
                             </div>
                         </div>
                     ))
@@ -332,6 +339,31 @@ function Productos() {
             >
                 <Plus size={32} />
             </button>
+
+            {codigoRapidoAbierto && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => {
+                    if (event.target === event.currentTarget) setCodigoRapidoAbierto(false);
+                }}>
+                    <section role="dialog" aria-modal="true" aria-labelledby="codigo-rapido-titulo" className="w-full max-w-md rounded-xl border border-dark-border bg-white p-5 shadow-2xl">
+                        <div className="mb-4 flex items-start justify-between gap-3">
+                            <div>
+                                <h2 id="codigo-rapido-titulo" className="text-lg font-bold text-text-primary">Alta por código de barras</h2>
+                                <p className="mt-1 text-sm text-text-secondary">Escanea con un lector conectado o escribe el código y presiona Enter.</p>
+                            </div>
+                            <button type="button" onClick={() => setCodigoRapidoAbierto(false)} aria-label="Cerrar escaneo" className="rounded-lg p-2 text-text-secondary hover:bg-surface"><X size={20} /></button>
+                        </div>
+                        <form onSubmit={buscarCodigoEscaneado} className="space-y-3">
+                            <label htmlFor="codigo-rapido" className="block text-sm font-semibold text-text-secondary">Código de barras</label>
+                            <input id="codigo-rapido" type="text" inputMode="numeric" autoComplete="off" autoFocus value={codigoRapido} onChange={(event) => setCodigoRapido(event.target.value)} className="input-grande text-lg" placeholder="Escanea aquí" />
+                            {mensajeCodigo && <p role="alert" className="text-sm text-rose-700">{mensajeCodigo}</p>}
+                            <div className="flex gap-2 pt-2">
+                                <button type="button" onClick={() => setCodigoRapidoAbierto(false)} className="btn-secundario flex-1">Cancelar</button>
+                                <button type="submit" disabled={!codigoRapido.trim()} className="btn-primario inline-flex flex-1 items-center justify-center gap-2 disabled:opacity-50"><ScanLine size={17} /> Buscar / continuar</button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+            )}
 
             {ticketAbierto && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => {
@@ -494,16 +526,6 @@ function Productos() {
                                         <input id="stock-minimo-producto" type="number" min="0" step="1" value={formulario.stockMinimo} onChange={(event) => setFormulario({ ...formulario, stockMinimo: event.target.value })} className="input-grande" />
                                     </div>
 
-                                    <label className="flex items-center gap-2 text-sm text-text-primary">
-                                        <input type="checkbox" checked={formulario.tieneVencimiento} onChange={(event) => setFormulario({ ...formulario, tieneVencimiento: event.target.checked })} className="h-5 w-5" />
-                                        Este producto vence
-                                    </label>
-                                    {formulario.tieneVencimiento && (
-                                        <div>
-                                            <label htmlFor="vencimiento-producto" className="mb-1 block text-sm text-text-secondary">Fecha de vencimiento</label>
-                                            <input id="vencimiento-producto" type="date" required value={formulario.fechaVencimiento} onChange={(event) => setFormulario({ ...formulario, fechaVencimiento: event.target.value })} className="input-grande" />
-                                        </div>
-                                    )}
                                 </div>
                             </details>
 

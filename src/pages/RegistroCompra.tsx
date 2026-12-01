@@ -11,7 +11,6 @@ function RegistroCompra() {
   const { baseDatos, actualizarBaseDatos } = useBaseDatos();
   const producto = baseDatos.productos.find((item) => item.id === Number(productoId));
   const [fechaCompra, setFechaCompra] = useState(fechaHoy);
-  const [fechaVencimiento, setFechaVencimiento] = useState('');
   const [costo, setCosto] = useState('');
   const [cantidad, setCantidad] = useState('1');
   const [numeroFactura, setNumeroFactura] = useState('');
@@ -43,7 +42,6 @@ function RegistroCompra() {
           productoId: producto.id,
           numeroLote,
           fechaCompra,
-          fechaVencimiento: fechaVencimiento || undefined,
           cantidad: cantidadNumerica,
           costoUnitario: costoNumerico,
           numeroFactura: numeroFactura.trim(),
@@ -56,12 +54,6 @@ function RegistroCompra() {
       }
 
       const resultado = await respuesta.json() as { purchase: { id: number }; stock: number; precio: number };
-      const diasParaVencer = fechaVencimiento
-        ? Math.ceil((new Date(`${fechaVencimiento}T00:00:00`).getTime() - Date.now()) / 86400000)
-        : null;
-      const estado = diasParaVencer === null || diasParaVencer > 10
-        ? 'verde'
-        : diasParaVencer <= 3 ? 'rojo' : 'amarillo';
       const historialId = Math.max(0, ...baseDatos.historialPrecios.map((item) => item.id)) + 1;
 
       actualizarBaseDatos((actual) => ({
@@ -71,9 +63,10 @@ function RegistroCompra() {
           costoPromedio: costoNumerico,
           precio: resultado.precio,
           stock: resultado.stock,
-          fechaVencimiento: fechaVencimiento || item.fechaVencimiento,
-          diasParaVencer: fechaVencimiento ? diasParaVencer : item.diasParaVencer,
-          estado: fechaVencimiento ? estado : item.estado,
+          tieneVencimiento: false,
+          fechaVencimiento: null,
+          diasParaVencer: null,
+          estado: resultado.stock <= item.stockMinimo ? 'rojo' : 'verde',
           proveedor,
         } : item),
         compras: [...actual.compras, {
@@ -81,7 +74,7 @@ function RegistroCompra() {
           productoId: producto.id,
           numeroLote,
           fechaCompra,
-          fechaVencimiento: fechaVencimiento || null,
+          fechaVencimiento: null,
           cantidad: cantidadNumerica,
           costoUnitario: costoNumerico,
           costoTotal,
@@ -121,12 +114,6 @@ function RegistroCompra() {
             <label htmlFor="fecha-compra" className="mb-1 block text-sm text-text-secondary">Fecha de compra</label>
             <input id="fecha-compra" type="date" required className="input-grande" value={fechaCompra} onChange={(event) => setFechaCompra(event.target.value)} />
           </div>
-          {producto.tieneVencimiento && (
-            <div>
-              <label htmlFor="fecha-vencimiento" className="mb-1 block text-sm text-text-secondary">Fecha de vencimiento</label>
-              <input id="fecha-vencimiento" type="date" className="input-grande" value={fechaVencimiento} onChange={(event) => setFechaVencimiento(event.target.value)} />
-            </div>
-          )}
           <div>
             <label htmlFor="costo-compra" className="mb-1 block text-sm text-text-secondary">Costo unitario (Bs.) *</label>
             <input id="costo-compra" type="number" min="0.01" step="0.01" required className="input-grande" placeholder="Ej: 1.85" value={costo} onChange={(event) => setCosto(event.target.value)} />

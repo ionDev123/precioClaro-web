@@ -15,6 +15,7 @@ import Bitacora from './pages/Bitacora';
 import Usuarios from './pages/Usuarios';
 import RecuperarContrasena from './pages/RecuperarContrasena';
 import RestablecerContrasena from './pages/RestablecerContrasena';
+import { RequireRole } from './components/RoleAccess';
 
 function App() {
   return (
@@ -29,15 +30,15 @@ function App() {
           <Route path="productos/nuevo" element={<Navigate to="/productos?nuevo=1" replace />} />
           <Route path="compras/nueva/:productoId" element={<RegistroCompra />} />
           <Route path="historial/:productoId" element={<HistorialPrecios />} />
-          <Route path="proveedores" element={<Proveedores />} />
-          <Route path="categorias" element={<Categorias />} />
+          <Route path="proveedores" element={<RequireRole allow={['owner', 'manager']}><Proveedores /></RequireRole>} />
+          <Route path="categorias" element={<RequireRole allow={['owner', 'manager']}><Categorias /></RequireRole>} />
           <Route path="guia" element={<GuiaUso />} />
-          <Route path="ofertas" element={<Ofertas />} />
-          <Route path="etiquetas" element={<Etiquetas />} />
-          <Route path="respaldo" element={<Respaldo />} />
-          <Route path="reportes" element={<Reportes />} />
-          <Route path="usuarios" element={<Usuarios />} />
-          <Route path="bitacora" element={<Bitacora />} />
+          <Route path="ofertas" element={<RequireRole allow={['owner', 'manager']}><Ofertas /></RequireRole>} />
+          <Route path="etiquetas" element={<RequireRole allow={['owner', 'manager']}><Etiquetas /></RequireRole>} />
+          <Route path="respaldo" element={<RequireRole allow={['owner']}><Respaldo /></RequireRole>} />
+          <Route path="reportes" element={<RequireRole allow={['owner', 'manager']}><Reportes /></RequireRole>} />
+          <Route path="usuarios" element={<RequireRole allow={['owner']}><Usuarios /></RequireRole>} />
+          <Route path="bitacora" element={<RequireRole allow={['owner', 'manager']}><Bitacora /></RequireRole>} />
         </Route>
       </Routes>
     </BrowserRouter>

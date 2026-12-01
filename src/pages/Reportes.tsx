@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Download, FileText, RotateCcw, Search } from 'lucide-react';
 import { useBaseDatos } from '../data/baseDatosStore';
+import { useRole } from '../components/RoleAccess';
 
-type TipoReporte = 'inventario' | 'vencimientos' | 'compras' | 'precios' | 'proveedores';
+type TipoReporte = 'inventario' | 'stock-bajo' | 'compras' | 'precios' | 'proveedores';
 type EstadoProducto = 'verde' | 'amarillo' | 'rojo';
 
 interface Metrica {
@@ -21,16 +22,16 @@ interface Reporte {
 
 const tiposReporte: { id: TipoReporte; nombre: string }[] = [
   { id: 'inventario', nombre: 'Inventario y márgenes' },
-  { id: 'vencimientos', nombre: 'Vencimientos' },
+  { id: 'stock-bajo', nombre: 'Stock bajo y reposición' },
   { id: 'compras', nombre: 'Compras' },
   { id: 'precios', nombre: 'Historial de precios' },
   { id: 'proveedores', nombre: 'Resumen de proveedores' },
 ];
 
 const nombresEstado: Record<EstadoProducto, string> = {
-  verde: 'Sin alerta',
-  amarillo: 'Próximo a vencer',
-  rojo: 'Urgente',
+  verde: 'Stock suficiente',
+  amarillo: 'Revisar stock',
+  rojo: 'Stock bajo',
 };
 
 const formatoDinero = (valor: number) => `Bs. ${valor.toFixed(2)}`;
@@ -38,6 +39,7 @@ const fechaHoy = () => new Date().toISOString().slice(0, 10);
 
 function Reportes() {
   const { baseDatos } = useBaseDatos();
+  const role = useRole();
   const [tipo, setTipo] = useState<TipoReporte>('inventario');
   const [categoria, setCategoria] = useState('todas');
   const [proveedor, setProveedor] = useState('todos');
@@ -47,6 +49,7 @@ function Reportes() {
   const [busqueda, setBusqueda] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [generandoPdf, setGenerandoPdf] = useState(false);
+  const opcionesReporte = tiposReporte.filter((item) => role !== 'staff' || item.id === 'inventario' || item.id === 'stock-bajo');
 
   const productosActivos = baseDatos.productos.filter(
     (producto) => !baseDatos.productosArchivados.includes(producto.id),
@@ -79,7 +82,7 @@ function Reportes() {
     const filasProducto = productosActivos.filter((producto) =>
       (categoria === 'todas' || producto.categoria === categoria)
       && (proveedor === 'todos' || producto.proveedor === proveedor)
-      && (estado === 'todos' || producto.estado === estado)
+      && (estado === 'todos' || (estado === 'rojo' ? producto.stock <= producto.stockMinimo : producto.stock > producto.stockMinimo))
       && textoCoincide(producto.nombre, producto.categoria, producto.proveedor, producto.codigoBarras),
     );
     const porCategoria = filasProducto.reduce<Record<string, number>>((resultado, producto) => {
@@ -89,7 +92,7 @@ function Reportes() {
     reporte = {
       titulo: 'Inventario y márgenes',
       descripcion: 'Productos activos, costos, precios de venta y margen configurado.',
-      columnas: ['Producto', 'Categoría', 'Proveedor', 'Costo', 'Precio', 'Margen', 'Vencimiento', 'Estado'],
+      columnas: ['Producto', 'Categoría', 'Proveedor', 'Costo', 'Precio', 'Margen', 'Stock', 'Stock mínimo', 'Estado'],
       filas: filasProducto.map((producto) => [
         producto.nombre,
         producto.categoria,
@@ -97,51 +100,48 @@ function Reportes() {
         formatoDinero(producto.costoPromedio),
         formatoDinero(producto.precio),
         `${producto.margen}%`,
-        producto.fechaVencimiento ?? 'No aplica',
-        nombresEstado[producto.estado],
+        String(producto.stock),
+        String(producto.stockMinimo),
+        producto.stock <= producto.stockMinimo ? 'Stock bajo' : 'Suficiente',
       ]),
       metricas: [
         { etiqueta: 'Productos incluidos', valor: String(filasProducto.length) },
         { etiqueta: 'Categorías', valor: String(Object.keys(porCategoria).length) },
-        { etiqueta: 'En alerta', valor: String(filasProducto.filter((producto) => producto.estado !== 'verde').length) },
+        { etiqueta: 'Stock bajo', valor: String(filasProducto.filter((producto) => producto.stock <= producto.stockMinimo).length) },
       ],
       grafico: Object.entries(porCategoria)
         .map(([etiqueta, valor]) => ({ etiqueta, valor }))
         .sort((a, b) => b.valor - a.valor),
     };
-  } else if (tipo === 'vencimientos') {
-    const filasVencimiento = productosActivos
-      .filter((producto) => producto.tieneVencimiento && producto.fechaVencimiento)
+  } else if (tipo === 'stock-bajo') {
+    const filasStockBajo = productosActivos
+      .filter((producto) => producto.stock <= producto.stockMinimo)
       .filter((producto) => (categoria === 'todas' || producto.categoria === categoria))
       .filter((producto) => (proveedor === 'todos' || producto.proveedor === proveedor))
-      .filter((producto) => (estado === 'todos' || producto.estado === estado))
-      .filter((producto) => dentroDelPeriodo(producto.fechaVencimiento))
-      .filter((producto) => textoCoincide(producto.nombre, producto.categoria, producto.proveedor, producto.lote))
-      .sort((a, b) => String(a.fechaVencimiento).localeCompare(String(b.fechaVencimiento)));
-    const porEstado = filasVencimiento.reduce<Record<string, number>>((resultado, producto) => {
-      const nombre = nombresEstado[producto.estado];
-      resultado[nombre] = (resultado[nombre] ?? 0) + 1;
+      .filter((producto) => textoCoincide(producto.nombre, producto.categoria, producto.proveedor, producto.codigoBarras))
+      .sort((a, b) => (a.stock - a.stockMinimo) - (b.stock - b.stockMinimo));
+    const porCategoria = filasStockBajo.reduce<Record<string, number>>((resultado, producto) => {
+      resultado[producto.categoria] = (resultado[producto.categoria] ?? 0) + 1;
       return resultado;
     }, {});
     reporte = {
-      titulo: 'Vencimientos',
-      descripcion: 'Productos con fecha de vencimiento, ordenados por fecha más próxima.',
-      columnas: ['Producto', 'Categoría', 'Lote', 'Proveedor', 'Vencimiento', 'Días registrados', 'Estado'],
-      filas: filasVencimiento.map((producto) => [
+      titulo: 'Stock bajo y reposición',
+      descripcion: 'Productos en el mínimo o por debajo, ordenados por faltante.',
+      columnas: ['Producto', 'Categoría', 'Proveedor', 'Stock actual', 'Stock mínimo', 'Faltante'],
+      filas: filasStockBajo.map((producto) => [
         producto.nombre,
         producto.categoria,
-        producto.lote,
         producto.proveedor,
-        producto.fechaVencimiento ?? '',
-        producto.diasParaVencer === null ? 'No disponible' : String(producto.diasParaVencer),
-        nombresEstado[producto.estado],
+        String(producto.stock),
+        String(producto.stockMinimo),
+        String(Math.max(0, producto.stockMinimo - producto.stock)),
       ]),
       metricas: [
-        { etiqueta: 'Lotes incluidos', valor: String(filasVencimiento.length) },
-        { etiqueta: 'Urgentes', valor: String(filasVencimiento.filter((producto) => producto.estado === 'rojo').length) },
-        { etiqueta: 'Próximos', valor: String(filasVencimiento.filter((producto) => producto.estado === 'amarillo').length) },
+        { etiqueta: 'Productos por reponer', valor: String(filasStockBajo.length) },
+        { etiqueta: 'Sin unidades', valor: String(filasStockBajo.filter((producto) => producto.stock === 0).length) },
+        { etiqueta: 'Unidades faltantes', valor: String(filasStockBajo.reduce((total, producto) => total + Math.max(0, producto.stockMinimo - producto.stock), 0)) },
       ],
-      grafico: Object.entries(porEstado).map(([etiqueta, valor]) => ({ etiqueta, valor })),
+      grafico: Object.entries(porCategoria).map(([etiqueta, valor]) => ({ etiqueta, valor })),
     };
   } else if (tipo === 'compras') {
     const filasCompra = baseDatos.compras
@@ -158,7 +158,7 @@ function Reportes() {
     reporte = {
       titulo: 'Compras',
       descripcion: 'Compras registradas, costos unitarios, lotes y proveedores.',
-      columnas: ['Fecha', 'Producto', 'Lote', 'Categoría', 'Proveedor', 'Costo unitario', 'Vencimiento'],
+      columnas: ['Fecha', 'Producto', 'Lote', 'Categoría', 'Proveedor', 'Costo unitario', 'Cantidad', 'Total'],
       filas: filasCompra.map(({ compra, producto }) => [
         compra.fechaCompra,
         producto?.nombre ?? `Producto ${compra.productoId}`,
@@ -166,7 +166,8 @@ function Reportes() {
         producto?.categoria ?? 'Sin categoría',
         compra.proveedor,
         formatoDinero(compra.costoUnitario),
-        compra.fechaVencimiento ?? 'No registrada',
+        String(compra.cantidad ?? 1),
+        formatoDinero(compra.costoTotal ?? compra.costoUnitario * (compra.cantidad ?? 1)),
       ]),
       metricas: [
         { etiqueta: 'Compras incluidas', valor: String(filasCompra.length) },
@@ -256,7 +257,7 @@ function Reportes() {
   const filtrosAplicados = [
     categoria !== 'todas' ? `Categoría: ${categoria}` : '',
     proveedor !== 'todos' ? `Proveedor: ${proveedor}` : '',
-    estado !== 'todos' && (tipo === 'inventario' || tipo === 'vencimientos') ? `Estado: ${nombresEstado[estado]}` : '',
+    estado !== 'todos' && tipo === 'inventario' ? `Estado: ${nombresEstado[estado]}` : '',
     desde ? `Desde: ${desde}` : '',
     hasta ? `Hasta: ${hasta}` : '',
     consulta ? `Búsqueda: ${busqueda.trim()}` : '',
@@ -430,7 +431,7 @@ function Reportes() {
   };
 
   const fechaAplicable = tipo !== 'inventario';
-  const estadoAplicable = tipo === 'inventario' || tipo === 'vencimientos';
+  const estadoAplicable = tipo === 'inventario';
 
   return (
     <main className="mx-auto max-w-6xl">
@@ -448,7 +449,7 @@ function Reportes() {
           <div>
             <label htmlFor="tipo-reporte" className="mb-1 block text-sm font-semibold text-text-secondary">Tipo de reporte</label>
             <select id="tipo-reporte" className="input-grande" value={tipo} onChange={(event) => { setTipo(event.target.value as TipoReporte); setMensaje(''); }}>
-              {tiposReporte.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}
+              {opcionesReporte.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}
             </select>
           </div>
           <div>
@@ -477,9 +478,8 @@ function Reportes() {
               <label htmlFor="estado-reporte" className="mb-1 block text-sm font-semibold text-text-secondary">Estado</label>
               <select id="estado-reporte" className="input-grande" value={estado} onChange={(event) => setEstado(event.target.value as 'todos' | EstadoProducto)}>
                 <option value="todos">Todos los estados</option>
-                <option value="verde">Sin alerta</option>
-                <option value="amarillo">Próximo a vencer</option>
-                <option value="rojo">Urgente</option>
+                <option value="verde">Stock suficiente</option>
+                <option value="rojo">Stock bajo</option>
               </select>
             </div>
           )}

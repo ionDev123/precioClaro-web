@@ -156,7 +156,6 @@ export default function Ofertas() {
                 <p className="mt-2 inline-flex rounded-full bg-white px-3 py-1 text-sm font-black text-primary">AHORRA {descuento}%</p>
               </div>
               <p className="mt-5 text-sm text-white/90">{desde ? `Válido desde ${desde}` : 'Oferta disponible'}{hasta ? ` hasta ${hasta}` : ''}</p>
-              {producto.tieneVencimiento && <p className="mt-2 text-xs text-[#eadffa]">Vencimiento del producto: {producto.fechaVencimiento ?? 'por confirmar'}</p>}
             </div>
           </div>
 

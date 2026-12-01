@@ -4,6 +4,7 @@ import Navbar from './Navbar';
 import Sidebar from './Sidebar';
 import InicioSesion from '../pages/InicioSesion';
 import { BaseDatosProvider } from '../data/BaseDatosContext';
+import { RoleProvider } from './RoleAccess';
 
 function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -70,6 +71,7 @@ function Layout() {
   if (estadoSesion === 'anonima') return <InicioSesion onIniciarSesion={iniciarSesion} />;
 
   return (
+    <RoleProvider role={rol}>
     <BaseDatosProvider>
       <div className="min-h-screen bg-dark-bg">
         <Navbar
@@ -88,6 +90,7 @@ function Layout() {
         </div>
       </div>
     </BaseDatosProvider>
+    </RoleProvider>
   );
 }
 

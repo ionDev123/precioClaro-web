@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Plus, TrendingUp, Calendar } from 'lucide-react';
+import { ArrowLeft, Plus, TrendingUp } from 'lucide-react';
 import { useBaseDatos } from '../data/baseDatosStore';
 
 function ProductoDetalle() {
@@ -80,11 +80,7 @@ function ProductoDetalle() {
     setMensajeStock('Movimiento registrado y stock actualizado.');
   };
 
-  const colores: Record<string, string> = {
-    verde: 'bg-alert-green',
-    amarillo: 'bg-alert-yellow',
-    rojo: 'bg-alert-red',
-  };
+  const stockBajo = (producto.stock ?? 0) <= (producto.stockMinimo ?? 0);
 
   return (
     <div>
@@ -116,7 +112,7 @@ function ProductoDetalle() {
               Código: {producto.codigoBarras}
             </p>
           </div>
-          <div className={`w-3 h-16 rounded-full ${colores[producto.estado]}`} />
+          <div className={`w-3 h-16 rounded-full ${stockBajo ? 'bg-rose-500' : 'bg-emerald-500'}`} aria-label={stockBajo ? 'Stock bajo' : 'Stock suficiente'} />
         </div>
 
         <div className="grid grid-cols-3 gap-4 mb-4">
@@ -140,12 +136,7 @@ function ProductoDetalle() {
           </div>
         </div>
 
-        {producto.tieneVencimiento && (
-          <div className="flex items-center gap-2 text-sm text-text-secondary mb-4">
-            <Calendar size={16} />
-            Vence en {producto.diasParaVencer} días
-          </div>
-        )}
+        {stockBajo && <p role="status" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">Stock bajo: hay {producto.stock} unidades y el mínimo es {producto.stockMinimo}.</p>}
       </div>
 
       <div className="card">

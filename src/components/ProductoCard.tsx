@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, CalendarDays, Package } from 'lucide-react';
+import { ArrowUpRight, Package } from 'lucide-react';
 import type { Producto } from '../data/datosPrueba';
 
 interface ProductoCardProps {
@@ -9,27 +9,7 @@ interface ProductoCardProps {
 
 function ProductoCard({ producto }: ProductoCardProps) {
   const [imagenDisponible, setImagenDisponible] = useState(Boolean(producto.imagen));
-  const diasCalculados = producto.fechaVencimiento
-    ? Math.ceil((Date.parse(`${producto.fechaVencimiento}T00:00:00Z`) - Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 86400000)
-    : producto.diasParaVencer;
-  const estadoActual = producto.tieneVencimiento && diasCalculados !== null
-    ? diasCalculados <= 3 ? 'rojo' : diasCalculados <= 10 ? 'amarillo' : 'verde'
-    : producto.estado;
-  const estados: Record<Producto['estado'], { etiqueta: string; color: string }> = {
-    verde: { etiqueta: 'Sin riesgo', color: 'bg-emerald-100 text-emerald-800' },
-    amarillo: { etiqueta: 'Próximo', color: 'bg-amber-100 text-amber-900' },
-    rojo: { etiqueta: 'Urgente', color: 'bg-rose-100 text-rose-800' },
-  };
-
-  const textoVencimiento = !producto.tieneVencimiento
-    ? 'Sin vencimiento'
-      : diasCalculados === null
-      ? 'Fecha pendiente'
-        : diasCalculados < 0
-          ? `Vencido hace ${Math.abs(diasCalculados)} días`
-          : diasCalculados === 0
-          ? 'Vence hoy'
-            : `Vence en ${diasCalculados} días`;
+  const stockBajo = (producto.stock ?? 0) <= (producto.stockMinimo ?? 0);
 
   return (
     <article className="group min-w-0 overflow-hidden rounded-lg border border-dark-border bg-dark-card shadow-sm transition duration-200 hover:-translate-y-1 hover:border-primary-light hover:shadow-card-hover">
@@ -51,8 +31,8 @@ function ProductoCard({ producto }: ProductoCardProps) {
           <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm">
             {producto.categoria}
           </span>
-          <span className={`absolute right-3 top-3 rounded-full px-3 py-1 text-xs font-bold shadow-sm ${estados[estadoActual].color}`}>
-            {estados[estadoActual].etiqueta}
+          <span className={`absolute right-3 top-3 rounded-full px-3 py-1 text-xs font-bold shadow-sm ${stockBajo ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
+            {stockBajo ? 'Stock bajo' : 'Stock suficiente'}
           </span>
         </div>
 
@@ -85,10 +65,7 @@ function ProductoCard({ producto }: ProductoCardProps) {
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-dark-border pt-3 text-xs text-text-secondary">
-            <span className="inline-flex items-center gap-2">
-              <CalendarDays size={15} className="shrink-0" aria-hidden="true" />
-              <span>{textoVencimiento}</span>
-            </span>
+            <span className="inline-flex items-center gap-2"><Package size={15} className="shrink-0" aria-hidden="true" /><span>{producto.lote}</span></span>
             <span className="text-right">
               <span className="text-text-muted">Stock </span>
               <strong className={(producto.stock ?? 0) <= (producto.stockMinimo ?? 0) ? 'text-rose-600' : 'text-text-primary'}>
