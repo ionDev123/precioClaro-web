@@ -8,9 +8,9 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: '#7046A6',
-        'primary-dark': '#573883',
-        'primary-light': '#9273BF',
+        primary: '#9462E7',
+        'primary-dark': '#202454',
+        'primary-light': '#C8A9F4',
         secondary: '#C08B4E',
         surface: '#F3EFF8',
         border: '#E5DDEC',
@@ -24,7 +24,7 @@ export default {
         },
         
         text: {
-          primary: '#2D2638',
+          primary: '#202454',
           secondary: '#5E536A',
           muted: '#81758E',
         },
@@ -39,8 +39,8 @@ export default {
         sans: ['Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        'card': '0 2px 8px rgba(58, 38, 78, 0.06)',
-        'card-hover': '0 10px 24px rgba(58, 38, 78, 0.12)',
+        'card': '0 2px 8px rgba(32, 36, 84, 0.08)',
+        'card-hover': '0 10px 24px rgba(32, 36, 84, 0.16)',
       },
     },
   },

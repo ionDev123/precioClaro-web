@@ -1,4 +1,4 @@
-import { LogOut, Menu, PackageCheck } from 'lucide-react';
+import { LogOut, Menu } from 'lucide-react';
 import { useBaseDatos } from '../data/baseDatosStore';
 
 interface NavbarProps {
@@ -20,8 +20,8 @@ function Navbar({ usuario, onToggleSidebar, onCerrarSesion }: NavbarProps) {
           >
             <Menu size={23} />
           </button>
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#7046a6] text-white">
-            <PackageCheck size={20} aria-hidden="true" />
+          <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-[#e5ddec] bg-white shadow-sm">
+            <img src="/favicon.svg" alt="Precio Claro" className="h-full w-full object-contain p-0.5" />
           </div>
           <div>
             <h1 className="text-sm font-bold text-[#2d2638]">Precio Claro</h1>

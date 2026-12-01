@@ -14,7 +14,20 @@ function Dashboard() {
 
   return (
     <div>
-      <h1 className="titulo-pantalla">Productos</h1>
+      <section className="mb-6 overflow-hidden rounded-2xl border border-[#e5ddec] bg-gradient-to-r from-[#202454] to-[#9462e7] p-5 text-white shadow-card md:p-7">
+        <div className="flex items-center gap-4">
+          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-white/30 bg-white p-1 shadow-lg">
+            <img src="/favicon.svg" alt="Precio Claro" className="h-full w-full object-contain" />
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/70">Panel principal</p>
+            <h1 className="mt-1 text-2xl font-bold md:text-3xl">Bienvenido a Precio Claro</h1>
+            <p className="mt-1 text-sm text-white/80">Consulta tus productos y controla los precios de tu tienda.</p>
+          </div>
+        </div>
+      </section>
+
+      <h2 className="titulo-pantalla">Productos</h2>
 
       <div className="flex gap-2 mb-6">
         <div className="flex-1 relative">

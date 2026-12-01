@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { ArrowRight, Eye, EyeOff, LockKeyhole, PackageCheck, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
 import SliderCaptcha from 'rc-slider-captcha';
 import { createPuzzle } from 'create-puzzle';
 
@@ -70,8 +70,8 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
         <section className="flex items-center justify-center px-6 py-10 sm:px-12 lg:px-16">
           <div className="w-full max-w-md">
             <div className="mb-12 flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#7046a6] text-white">
-                <PackageCheck size={24} aria-hidden="true" />
+              <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-[#dce0f0] bg-white shadow-sm">
+                <img src="/favicon.svg" alt="Precio Claro" className="h-full w-full object-contain p-1" />
               </span>
               <span className="text-lg font-bold">Precio Claro</span>
             </div>
