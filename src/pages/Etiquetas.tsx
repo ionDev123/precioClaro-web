@@ -10,19 +10,44 @@ const acortarNombre = (nombre: string, maximo = 18) => {
   return limpio.length <= maximo ? limpio : `${limpio.slice(0, maximo - 1).trim()}…`;
 };
 
+const checksumValido = (codigo: string) => {
+  const digitos = codigo.split('').map(Number);
+  const suma = digitos.slice(0, -1).reduce((total, digito, indice) => {
+    const posicionDesdeDerecha = digitos.length - 2 - indice;
+    return total + digito * (posicionDesdeDerecha % 2 === 0 ? 3 : 1);
+  }, 0);
+  return (10 - (suma % 10)) % 10 === digitos[digitos.length - 1];
+};
+
+const formatoCodigoBarras = (codigo: string) => {
+  if (/^\d{13}$/.test(codigo) && checksumValido(codigo)) return 'EAN13';
+  if (/^\d{8}$/.test(codigo) && checksumValido(codigo)) return 'EAN8';
+  if (/^\d{12}$/.test(codigo) && checksumValido(codigo)) return 'UPC';
+  return 'CODE128';
+};
+
 const crearCodigoBarras = (codigo: string) => {
   const limpio = codigo.trim();
   if (!limpio) return null;
   const canvas = document.createElement('canvas');
   JsBarcode(canvas, limpio, {
-    format: 'CODE128',
+    format: formatoCodigoBarras(limpio),
     lineColor: '#241B2F',
-    width: 1,
-    height: 28,
-    margin: 0,
+    width: 2,
+    height: 40,
+    margin: 8,
     displayValue: false,
   });
-  return canvas.toDataURL('image/png');
+  return canvas;
+};
+
+const dibujarCodigoPdf = (pdf: import('jspdf').jsPDF, codigo: string, x: number, y: number, anchoMaximo: number, altoMaximo: number) => {
+  const canvas = crearCodigoBarras(codigo);
+  if (!canvas) return;
+  const relacion = canvas.width / canvas.height;
+  const ancho = Math.min(anchoMaximo, altoMaximo * relacion);
+  const alto = ancho / relacion;
+  pdf.addImage(canvas, 'PNG', x + (anchoMaximo - ancho) / 2, y + (altoMaximo - alto) / 2, ancho, alto);
 };
 
 export default function Etiquetas() {
@@ -108,24 +133,41 @@ export default function Etiquetas() {
           pdf.text(nombreCorto, x + 1.2, y + 3);
           pdf.setTextColor(112, 70, 166);
           pdf.setFontSize(9.5);
-          pdf.text(`Bs. ${producto.precio.toFixed(2)}`, x + 1.2, y + 9);
-          if (producto.codigoBarras) {
-            const barcode = crearCodigoBarras(producto.codigoBarras);
-            if (barcode) pdf.addImage(barcode, 'PNG', x + 1.2, y + 11.5, ancho - 2.4, 8);
-          }
+          pdf.text(`Bs. ${producto.precio.toFixed(2)}`, x + 1.2, y + 8.5);
+          if (producto.codigoBarras) dibujarCodigoPdf(pdf, producto.codigoBarras, x + 0.8, y + 10, ancho - 1.6, 6.5);
+          pdf.setTextColor(45, 38, 56);
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(2.8);
+          pdf.text(producto.codigoBarras || 'Sin codigo', x + ancho / 2, y + 20, { align: 'center', maxWidth: ancho - 1.5 });
+        } else if (tamano === 'mediana') {
+          pdf.setTextColor(45, 38, 56);
+          pdf.setFont('helvetica', 'bold');
+          pdf.setFontSize(7);
+          pdf.text(pdf.splitTextToSize(producto.nombre, ancho - 4).slice(0, 1), x + 2, y + 4);
+          if (producto.codigoBarras) dibujarCodigoPdf(pdf, producto.codigoBarras, x + 2, y + 6, ancho - 4, 8);
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(4.5);
+          pdf.text(producto.codigoBarras || 'Sin codigo', x + ancho / 2, y + 15.5, { align: 'center', maxWidth: ancho - 4 });
+          pdf.setTextColor(112, 70, 166);
+          pdf.setFont('helvetica', 'bold');
+          pdf.setFontSize(11);
+          pdf.text(`Bs. ${producto.precio.toFixed(2)}`, x + ancho / 2, y + 23, { align: 'center' });
         } else {
           pdf.setTextColor(45, 38, 56);
           pdf.setFont('helvetica', 'bold');
-          pdf.setFontSize(tamano === 'mediana' ? 8 : 10);
-          pdf.text(pdf.splitTextToSize(producto.nombre, ancho - 6), x + 3, y + 7);
-          pdf.setTextColor(112, 70, 166);
-          pdf.setFontSize(tamano === 'mediana' ? 14 : 18);
-          pdf.text(`Bs. ${producto.precio.toFixed(2)}`, x + 3, y + alto - 7);
-          pdf.setTextColor(94, 83, 106);
+          pdf.setFontSize(9);
+          pdf.text(pdf.splitTextToSize(producto.nombre, ancho - 6).slice(0, 1), x + 3, y + 6);
+          if (producto.codigoBarras) dibujarCodigoPdf(pdf, producto.codigoBarras, x + 3, y + 8, ancho - 6, 13);
           pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(5);
+          pdf.text(producto.codigoBarras || 'Sin codigo', x + ancho / 2, y + 23, { align: 'center', maxWidth: ancho - 6 });
           pdf.setFontSize(6);
-          pdf.text(`Lote: ${producto.lote}`, x + 3, y + alto - 15);
-          pdf.text(producto.codigoBarras ? `Código: ${producto.codigoBarras}` : 'Código: sin registrar', x + 3, y + alto - 12);
+          pdf.setTextColor(94, 83, 106);
+          pdf.text(`Lote: ${producto.lote}`, x + 3, y + 29);
+          pdf.setTextColor(112, 70, 166);
+          pdf.setFont('helvetica', 'bold');
+          pdf.setFontSize(15);
+          pdf.text(`Bs. ${producto.precio.toFixed(2)}`, x + 3, y + 37);
         }
 
         if ((indice + 1) % columnas === 0) {
@@ -201,28 +243,36 @@ export default function Etiquetas() {
         {etiquetas.length > 0 && (
           <div className={`mt-5 grid gap-3 border-t border-dark-border pt-5 ${tamano === 'grande' ? 'grid-cols-2' : tamano === 'mediana' ? 'grid-cols-3' : 'grid-cols-4'}`}>
             {etiquetas.map((producto, indice) => (
-              <article key={`${producto.id}-${indice}`} className={`break-inside-avoid rounded-lg border-2 border-primary/60 bg-white text-black ${tamano === 'grande' ? 'p-4 min-h-44' : tamano === 'mediana' ? 'p-3 min-h-32' : 'p-1 w-20 h-28'} `}>
+              <article key={`${producto.id}-${indice}`} className={`break-inside-avoid flex flex-col overflow-hidden rounded-lg border-2 border-primary/60 bg-white text-black ${tamano === 'grande' ? 'aspect-[60/40] p-3' : tamano === 'mediana' ? 'aspect-[40/25] p-2' : 'aspect-[16/22] p-1'} `}>
                 {tamano === 'pequena' ? (
-                  <div className="flex h-full flex-col justify-between overflow-hidden">
-                    <p className="truncate text-[7px] font-bold leading-none">{acortarNombre(producto.nombre, 12)}</p>
-                    <p className="text-center text-sm font-black leading-none text-primary">Bs. {producto.precio.toFixed(2)}</p>
+                  <div className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden">
+                    <p className="w-full truncate text-center text-[7px] font-bold leading-none">{acortarNombre(producto.nombre, 12)}</p>
+                    <p className="text-center text-xs font-black leading-none text-primary">Bs. {producto.precio.toFixed(2)}</p>
                     {producto.codigoBarras ? (
-                      <div className="flex h-5 items-end justify-center overflow-hidden">
+                      <div className="flex w-full min-h-0 flex-col items-center justify-end overflow-hidden">
                         <canvas data-barcode={producto.codigoBarras} ref={(canvas) => {
                           if (canvas) {
-                            try { JsBarcode(canvas, producto.codigoBarras, { format: 'CODE128', lineColor: '#241B2F', width: 1, height: 18, margin: 0, displayValue: false }); } catch { /* código no compatible */ }
+                            try { JsBarcode(canvas, producto.codigoBarras, { format: formatoCodigoBarras(producto.codigoBarras), lineColor: '#111111', width: 2, height: 40, margin: 8, displayValue: false }); } catch { canvas.width = 0; canvas.height = 0; }
                           }
-                        }} className="max-h-5 max-w-full" />
+                        }} className="max-h-6 w-full max-w-full object-contain" />
+                        <span className="w-full truncate text-center text-[5px] leading-none">{producto.codigoBarras}</span>
                       </div>
                     ) : <p className="text-center text-[6px] text-gray-500">Sin código</p>}
                   </div>
                 ) : (
-                  <>
-                    <p className={`font-bold leading-tight ${tamano === 'grande' ? 'text-sm' : 'text-xs'}`}>{producto.nombre}</p>
-                    <p className={`mt-2 font-black text-primary ${tamano === 'grande' ? 'text-2xl' : 'text-lg'}`}>Bs. {producto.precio.toFixed(2)}</p>
-                    <p className="mt-2 text-[9px] text-gray-600">Lote: {producto.lote}</p>
-                    {tamano === 'grande' && <p className="text-[9px] text-gray-600">Código: {producto.codigoBarras || 'sin registrar'}</p>}
-                  </>
+                  <div className="flex min-h-0 flex-1 flex-col items-center overflow-hidden">
+                    <p className={`w-full truncate text-center font-bold leading-tight ${tamano === 'grande' ? 'text-xs' : 'text-[9px]'}`}>{producto.nombre}</p>
+                    {producto.codigoBarras ? (
+                      <canvas data-barcode={producto.codigoBarras} ref={(canvas) => {
+                        if (canvas) {
+                          try { JsBarcode(canvas, producto.codigoBarras, { format: formatoCodigoBarras(producto.codigoBarras), lineColor: '#111111', width: 2, height: tamano === 'grande' ? 50 : 34, margin: 8, displayValue: false }); } catch { canvas.width = 0; canvas.height = 0; }
+                        }
+                      }} className={`mt-1 h-auto w-full max-w-full ${tamano === 'grande' ? 'max-h-10' : 'max-h-7'}`} />
+                    ) : <p className="mt-1 text-[7px] text-gray-500">Sin código de barras</p>}
+                    <p className="w-full truncate text-center text-[7px] leading-tight">{producto.codigoBarras || 'Sin código'}</p>
+                    <p className={`mt-auto font-black text-primary ${tamano === 'grande' ? 'text-lg' : 'text-sm'}`}>Bs. {producto.precio.toFixed(2)}</p>
+                    {tamano === 'grande' && <p className="w-full truncate text-center text-[7px] leading-tight text-gray-600">Lote: {producto.lote}</p>}
+                  </div>
                 )}
               </article>
             ))}
