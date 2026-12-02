@@ -11,6 +11,30 @@ import { Contexto, type BaseDatos, type EstadoBackend } from './baseDatosStore';
 
 const CLAVE_BASE_DATOS = 'precio-claro-base-datos-v1';
 
+class ErrorRespuestaApi extends Error {
+  constructor(readonly status: number) {
+    super(`La API respondió HTTP ${status}.`);
+    this.name = 'ErrorRespuestaApi';
+  }
+}
+
+async function leerSnapshotRemoto(): Promise<{ initialized: boolean; revision: number; data: BaseDatos }> {
+  const respuesta = await fetch('/api/data', { credentials: 'same-origin' });
+  if (!respuesta.ok) throw new ErrorRespuestaApi(respuesta.status);
+  return await respuesta.json() as { initialized: boolean; revision: number; data: BaseDatos };
+}
+
+function mensajeErrorConexion(error: unknown) {
+  if (error instanceof ErrorRespuestaApi) {
+    if (error.status === 401) return 'La API no recibió una sesión válida. Inicia sesión de nuevo.';
+    if (error.status === 403) return 'La API rechazó esta sesión o el origen de la solicitud.';
+    if (error.status === 429) return 'La API limitó temporalmente las solicitudes. Espera un momento.';
+    if (error.status >= 500) return `La API respondió con error ${error.status}. Intenta de nuevo más tarde.`;
+    return `La API respondió con error ${error.status}.`;
+  }
+  return 'No se pudo conectar con la API. Comprueba tu conexión e inténtalo de nuevo.';
+}
+
 const datosIniciales: BaseDatos = {
   productos: productosIniciales,
   proveedores: proveedoresIniciales,
@@ -68,9 +92,7 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
     setEstadoBackend('conectando');
     setDetalleConexion('Consultando el servidor PostgreSQL...');
     try {
-      const respuesta = await fetch('/api/data', { credentials: 'same-origin' });
-      if (!respuesta.ok) throw new Error('No se pudo leer la base de datos del servidor.');
-      const remoto = await respuesta.json() as { initialized: boolean; revision: number; data: BaseDatos };
+      const remoto = await leerSnapshotRemoto();
       revisionRef.current = remoto.revision;
       setRevisionLocal(remoto.revision);
       setRevisionRemota(remoto.revision);
@@ -90,7 +112,10 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.warn('No se pudieron recargar los datos remotos:', error);
-      setDetalleConexion('No se pudo alcanzar la API o la sesión no está disponible.');
+      setDetalleConexion(mensajeErrorConexion(error));
+      if (error instanceof ErrorRespuestaApi && error.status === 401) {
+        window.dispatchEvent(new Event('precio-claro-sesion-expirada'));
+      }
       setEstadoBackend('sin-conexion');
     }
   };
@@ -105,9 +130,7 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
     let activo = true;
     const conectar = async () => {
       try {
-        const respuesta = await fetch('/api/data', { credentials: 'same-origin' });
-        if (!respuesta.ok) throw new Error('No se pudo leer la base de datos del servidor.');
-        const remoto = await respuesta.json() as { initialized: boolean; revision: number; data: BaseDatos };
+        const remoto = await leerSnapshotRemoto();
         if (!activo) return;
 
         revisionRef.current = remoto.revision;
@@ -138,7 +161,10 @@ export function BaseDatosProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (activo) {
           console.warn('Precio Claro continúa en modo local:', error);
-          setDetalleConexion('No se pudo alcanzar la API o la sesión no está disponible.');
+          setDetalleConexion(mensajeErrorConexion(error));
+          if (error instanceof ErrorRespuestaApi && error.status === 401) {
+            window.dispatchEvent(new Event('precio-claro-sesion-expirada'));
+          }
           setEstadoBackend('sin-conexion');
         }
       } finally {

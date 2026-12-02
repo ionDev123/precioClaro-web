@@ -65,6 +65,11 @@ function Layout() {
       if (respuesta.status === 429) throw new Error('Demasiados intentos. Espera unos minutos antes de volver a iniciar sesión.');
       throw new Error(resultado.error ?? resultado.message ?? 'No se pudo iniciar sesión.');
     }
+    const verificacion = await fetch('/api/auth/session', { credentials: 'same-origin' });
+    const sesion = await verificacion.json() as { authenticated: boolean };
+    if (!verificacion.ok || !sesion.authenticated) {
+      throw new Error('El servidor aceptó el acceso, pero el navegador no conservó la sesión. Revisa el proxy /api y las cookies del dominio.');
+    }
     setUsuario(resultado.user.email);
     setRol(resultado.user.role);
     setEstadoSesion('activa');
