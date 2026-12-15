@@ -2,11 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Search, Plus, Save, X, Pencil, Archive, ArchiveRestore, Printer, Minus, FileText, ScanLine } from "lucide-react";
 import ProductoCard from "../components/ProductoCard";
-import {
-    categorias,
-    proveedores,
-    type Producto,
-} from "../data/datosPrueba";
+import type { Categoria, Producto, Proveedor } from "../data/datosPrueba";
 import { useBaseDatos } from "../data/baseDatosStore";
 import { useRole } from "../components/RoleAccess";
 
@@ -30,9 +26,11 @@ type FormularioProducto = {
     fechaFinPromocion: string;
     stock: string;
     stockMinimo: string;
+    tieneVencimiento: boolean;
+    fechaVencimiento: string;
 };
 
-const formularioInicial = (): FormularioProducto => ({
+const formularioInicial = (categorias: Categoria[], proveedores: Proveedor[]): FormularioProducto => ({
     nombre: "",
     imagen: "",
     codigoBarras: "",
@@ -46,6 +44,8 @@ const formularioInicial = (): FormularioProducto => ({
     fechaFinPromocion: "",
     stock: "0",
     stockMinimo: "0",
+    tieneVencimiento: false,
+    fechaVencimiento: "",
 });
 
 interface LectorCamara {
@@ -78,7 +78,7 @@ function Productos() {
     const bufferUsbRef = useRef("");
     const temporizadorUsbRef = useRef<number | null>(null);
     const [cantidadesTicket, setCantidadesTicket] = useState<Record<number, number>>({});
-    const [formulario, setFormulario] = useState<FormularioProducto>(formularioInicial);
+    const [formulario, setFormulario] = useState<FormularioProducto>(() => formularioInicial([], []));
     const [productoEditadoId, setProductoEditadoId] = useState<number | null>(null);
 
     const productosFiltrados = productosRegistrados
@@ -106,7 +106,15 @@ function Productos() {
             stockMinimo: String(producto.stockMinimo),
             fechaInicioPromocion: producto.fechaInicioPromocion ?? '',
             fechaFinPromocion: producto.fechaFinPromocion ?? '',
+            tieneVencimiento: producto.tieneVencimiento,
+            fechaVencimiento: producto.fechaVencimiento ?? '',
         });
+        setModalAbierto(true);
+    };
+
+    const abrirNuevoProducto = () => {
+        setProductoEditadoId(null);
+        setFormulario(formularioInicial(baseDatos.categorias, baseDatos.proveedores));
         setModalAbierto(true);
     };
 
@@ -200,6 +208,7 @@ function Productos() {
     const registrarProducto = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
+        const nombre = formulario.nombre.trim();
         const costoNumerico = Number(formulario.costo);
         const precioNormalNumerico = Number(formulario.precioNormal);
         const precioPromocionalNumerico = formulario.precioPromocional.trim()
@@ -207,7 +216,29 @@ function Productos() {
             : null;
         const stockNuevo = Number(formulario.stock);
         const stockMinimoNuevo = Number(formulario.stockMinimo);
+        const productoExistente = productoEditadoId == null
+            ? undefined
+            : productosRegistrados.find((producto) => producto.id === productoEditadoId);
 
+        if (!nombre) {
+            window.alert('El nombre del producto es obligatorio.');
+            return;
+        }
+        if (!formulario.categoria || (!baseDatos.categorias.some((item) => item.nombre === formulario.categoria)
+            && productoExistente?.categoria !== formulario.categoria)) {
+            window.alert('Selecciona una categoría existente del catálogo.');
+            return;
+        }
+        if (!formulario.proveedor || (!baseDatos.proveedores.some((item) => item.nombre === formulario.proveedor)
+            && productoExistente?.proveedor !== formulario.proveedor)) {
+            window.alert('Selecciona un proveedor existente del catálogo.');
+            return;
+        }
+        if (!Number.isFinite(costoNumerico) || costoNumerico < 0 || !Number.isInteger(stockNuevo) || stockNuevo < 0
+            || !Number.isInteger(stockMinimoNuevo) || stockMinimoNuevo < 0) {
+            window.alert('Costo y stock deben ser valores válidos no negativos; el stock debe ser entero.');
+            return;
+        }
         if (!Number.isFinite(precioNormalNumerico) || precioNormalNumerico < costoNumerico) {
             window.alert('El precio normal debe ser igual o mayor que el costo promedio.');
             return;
@@ -216,32 +247,44 @@ function Productos() {
             window.alert('El precio promocional debe ser mayor que cero.');
             return;
         }
+        if (precioPromocionalNumerico != null && precioPromocionalNumerico >= precioNormalNumerico) {
+            window.alert('El precio promocional debe ser menor que el precio normal.');
+            return;
+        }
+        if (formulario.tieneVencimiento && !formulario.fechaVencimiento) {
+            window.alert('Indica la fecha de vencimiento del producto.');
+            return;
+        }
+        if (formulario.fechaInicioPromocion && formulario.fechaFinPromocion
+            && formulario.fechaFinPromocion < formulario.fechaInicioPromocion) {
+            window.alert('La fecha final de promoción debe ser posterior a la fecha inicial.');
+            return;
+        }
 
         const margenNumerico = precioNormalNumerico > 0
             ? ((precioNormalNumerico - costoNumerico) / precioNormalNumerico) * 100
             : 0;
+        const fechaLote = new Date().toISOString();
+        const loteNuevo = `LOTE-${fechaLote.slice(0, 4)}${fechaLote.slice(5, 7)}${fechaLote.slice(8, 10)}${fechaLote.slice(11, 13)}${fechaLote.slice(14, 16)}${fechaLote.slice(17, 19)}`;
 
-        const nuevoProducto: Producto = {
-            id: productoEditadoId ?? Math.max(
-                    ...productosRegistrados.map((producto) => producto.id),
-                    0,
-                ) + 1,
-            nombre: formulario.nombre.trim(),
-            imagen: formulario.imagen,
+        const payload = {
+            nombre,
+            imagen: formulario.imagen.trim() || null,
             categoria: formulario.categoria,
             precio: precioNormalNumerico,
             precioPromocional: precioPromocionalNumerico,
-            fechaInicioPromocion: formulario.fechaInicioPromocion || null,
-            fechaFinPromocion: formulario.fechaFinPromocion || null,
+            fechaInicioPromocion: precioPromocionalNumerico == null ? null : formulario.fechaInicioPromocion || null,
+            fechaFinPromocion: precioPromocionalNumerico == null ? null : formulario.fechaFinPromocion || null,
             costoPromedio: costoNumerico,
             margen: margenNumerico,
             stock: stockNuevo,
             stockMinimo: stockMinimoNuevo,
-            tieneVencimiento: false,
-            fechaVencimiento: null,
-            diasParaVencer: null,
-            estado: stockNuevo <= stockMinimoNuevo ? "rojo" : "verde",
-            lote: `LOTE-${String(productosRegistrados.length + 1).padStart(5, "0")}`,
+            tieneVencimiento: formulario.tieneVencimiento,
+            fechaVencimiento: formulario.tieneVencimiento ? formulario.fechaVencimiento : null,
+            diasParaVencer: formulario.tieneVencimiento
+                ? Math.ceil((new Date(`${formulario.fechaVencimiento}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86_400_000)
+                : null,
+            lote: productoExistente?.lote ?? loteNuevo,
             proveedor: formulario.proveedor,
             codigoBarras: formulario.codigoBarras.trim(),
         };
@@ -253,7 +296,7 @@ function Productos() {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(nuevoProducto),
+                body: JSON.stringify(payload),
             });
             if (!respuesta.ok) {
                 const error = await respuesta.json().catch(() => null) as { message?: string } | null;
@@ -266,7 +309,7 @@ function Productos() {
                     ? [...actual.productos, productoGuardado]
                     : actual.productos.map((producto) => producto.id === productoEditadoId ? productoGuardado : producto),
             }));
-            setFormulario(formularioInicial());
+            setFormulario(formularioInicial(baseDatos.categorias, baseDatos.proveedores));
             setProductoEditadoId(null);
             setModalAbierto(false);
         } catch (error) {
@@ -375,11 +418,11 @@ function Productos() {
 
     useEffect(() => {
         if (searchParams.get("nuevo") !== "1") return;
-        setFormulario(formularioInicial());
+        setFormulario(formularioInicial(baseDatos.categorias, baseDatos.proveedores));
         setProductoEditadoId(null);
         setModalAbierto(true);
         setSearchParams({}, { replace: true });
-    }, [searchParams, setSearchParams]);
+    }, [searchParams, setSearchParams, baseDatos.categorias, baseDatos.proveedores]);
 
     return (
         <div>
@@ -471,7 +514,7 @@ function Productos() {
 
             <button
                 type="button"
-                onClick={() => setModalAbierto(true)}
+                onClick={abrirNuevoProducto}
                 aria-label="Registrar producto"
                 className="fixed bottom-6 right-6 w-16 h-16 bg-primary text-white rounded-full shadow-lg hover:bg-primary-dark flex items-center justify-center"
             >
@@ -593,7 +636,7 @@ function Productos() {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => { setModalAbierto(false); setProductoEditadoId(null); setFormulario(formularioInicial()); }}
+                                onClick={() => { setModalAbierto(false); setProductoEditadoId(null); setFormulario(formularioInicial(baseDatos.categorias, baseDatos.proveedores)); }}
                                 aria-label="Cerrar ventana"
                                 className="rounded-lg p-2 text-text-secondary hover:bg-dark-hover hover:text-text-primary"
                             >
@@ -607,6 +650,30 @@ function Productos() {
                                 <input id="nombre-producto" type="text" required autoFocus value={formulario.nombre} onChange={(event) => setFormulario({ ...formulario, nombre: event.target.value })} className="input-grande" placeholder="Ej.: Arroz Roa 1 kg" />
                             </div>
 
+                            <div>
+                                <label htmlFor="imagen-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Imagen (URL)</label>
+                                <input id="imagen-producto" type="url" value={formulario.imagen} onChange={(event) => setFormulario({ ...formulario, imagen: event.target.value })} className="input-grande" placeholder="https://..." />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label htmlFor="categoria-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Categoría *</label>
+                                    <select id="categoria-producto" required value={formulario.categoria} onChange={(event) => setFormulario({ ...formulario, categoria: event.target.value })} className="input-grande">
+                                        <option value="">Selecciona una categoría</option>
+                                        {formulario.categoria && !baseDatos.categorias.some((item) => item.nombre === formulario.categoria) && <option value={formulario.categoria}>{formulario.categoria} (actual)</option>}
+                                        {baseDatos.categorias.map((item) => <option key={item.id} value={item.nombre}>{item.nombre}</option>)}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label htmlFor="proveedor-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Proveedor *</label>
+                                    <select id="proveedor-producto" required value={formulario.proveedor} onChange={(event) => setFormulario({ ...formulario, proveedor: event.target.value })} className="input-grande">
+                                        <option value="">Selecciona un proveedor</option>
+                                        {formulario.proveedor && !baseDatos.proveedores.some((item) => item.nombre === formulario.proveedor) && <option value={formulario.proveedor}>{formulario.proveedor} (actual)</option>}
+                                        {baseDatos.proveedores.map((item) => <option key={item.id} value={item.nombre}>{item.nombre}</option>)}
+                                    </select>
+                                </div>
+                            </div>
+
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
                                     <label htmlFor="costo-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Costo de compra *</label>
@@ -615,6 +682,22 @@ function Productos() {
                                 <div>
                                     <label htmlFor="precio-normal-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Precio de venta fijo *</label>
                                     <input id="precio-normal-producto" type="number" min="0.01" step="0.01" required value={formulario.precioNormal} onChange={(event) => setFormulario({ ...formulario, precioNormal: event.target.value })} className="input-grande" placeholder="Ej: 12.50" />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label htmlFor="codigo-barras-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Código de barras</label>
+                                <input id="codigo-barras-producto" type="text" maxLength={100} value={formulario.codigoBarras} onChange={(event) => setFormulario({ ...formulario, codigoBarras: event.target.value })} className="input-grande" placeholder="Opcional" />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label htmlFor="stock-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Stock inicial *</label>
+                                    <input id="stock-producto" type="number" min="0" max="1000000" step="1" required value={formulario.stock} onChange={(event) => setFormulario({ ...formulario, stock: event.target.value })} className="input-grande" />
+                                </div>
+                                <div>
+                                    <label htmlFor="stock-minimo-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Stock mínimo *</label>
+                                    <input id="stock-minimo-producto" type="number" min="0" max="1000000" step="1" required value={formulario.stockMinimo} onChange={(event) => setFormulario({ ...formulario, stockMinimo: event.target.value })} className="input-grande" />
                                 </div>
                             </div>
 
@@ -639,16 +722,32 @@ function Productos() {
                                     <input id="precio-promocional-producto" type="number" min="0.01" step="0.01" value={formulario.precioPromocional} onChange={(event) => setFormulario({ ...formulario, precioPromocional: event.target.value })} className="input-grande" placeholder="Opcional" />
                                 </div>
                                 <div>
-                                    <label htmlFor="fecha-fin-promocion" className="mb-1 block text-sm font-semibold text-text-secondary">Hasta</label>
-                                    <input id="fecha-fin-promocion" type="date" value={formulario.fechaFinPromocion} onChange={(event) => setFormulario({ ...formulario, fechaFinPromocion: event.target.value })} className="input-grande" />
+                                    <label htmlFor="fecha-inicio-promocion" className="mb-1 block text-sm font-semibold text-text-secondary">Desde</label>
+                                    <input id="fecha-inicio-promocion" type="date" value={formulario.fechaInicioPromocion} onChange={(event) => setFormulario({ ...formulario, fechaInicioPromocion: event.target.value })} className="input-grande" />
                                 </div>
                             </div>
 
-                            <input type="hidden" value={formulario.fechaInicioPromocion} readOnly />
+                            <div>
+                                <label htmlFor="fecha-fin-promocion" className="mb-1 block text-sm font-semibold text-text-secondary">Hasta</label>
+                                <input id="fecha-fin-promocion" type="date" value={formulario.fechaFinPromocion} onChange={(event) => setFormulario({ ...formulario, fechaFinPromocion: event.target.value })} className="input-grande" />
+                            </div>
+
+                            <div className="rounded-lg border border-dark-border p-3">
+                                <label htmlFor="tiene-vencimiento-producto" className="flex items-center gap-2 text-sm font-semibold text-text-secondary">
+                                    <input id="tiene-vencimiento-producto" type="checkbox" checked={formulario.tieneVencimiento} onChange={(event) => setFormulario({ ...formulario, tieneVencimiento: event.target.checked, fechaVencimiento: event.target.checked ? formulario.fechaVencimiento : '' })} className="h-4 w-4 accent-primary" />
+                                    El producto tiene vencimiento
+                                </label>
+                                {formulario.tieneVencimiento && (
+                                    <div className="mt-3">
+                                        <label htmlFor="fecha-vencimiento-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Fecha de vencimiento *</label>
+                                        <input id="fecha-vencimiento-producto" type="date" required value={formulario.fechaVencimiento} onChange={(event) => setFormulario({ ...formulario, fechaVencimiento: event.target.value })} className="input-grande" />
+                                    </div>
+                                )}
+                            </div>
 
                             <div className="flex gap-2 pt-2">
-                                <button type="button" onClick={() => { setModalAbierto(false); setProductoEditadoId(null); setFormulario(formularioInicial()); }} className="btn-secundario flex-1">Cancelar</button>
-                                <button type="submit" className="btn-primario inline-flex flex-1 items-center justify-center gap-2">
+                                <button type="button" onClick={() => { setModalAbierto(false); setProductoEditadoId(null); setFormulario(formularioInicial(baseDatos.categorias, baseDatos.proveedores)); }} className="btn-secundario flex-1">Cancelar</button>
+                                <button type="submit" disabled={!baseDatos.categorias.length || !baseDatos.proveedores.length} className="btn-primario inline-flex flex-1 items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50">
                                     <Save size={18} aria-hidden="true" /> {productoEditadoId === null ? "Guardar producto" : "Guardar cambios"}
                                 </button>
                             </div>
