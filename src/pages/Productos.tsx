@@ -205,25 +205,52 @@ function Productos() {
         pdf.save(`listado-productos-${new Date().toISOString().slice(0, 10)}.pdf`);
     };
 
-    const manejarCambioImagen = (event: ChangeEvent<HTMLInputElement>) => {
+    const manejarCambioImagen = async (event: ChangeEvent<HTMLInputElement>) => {
         const archivo = event.target.files?.[0];
         if (!archivo) return;
-        if (!archivo.type.startsWith("image/")) {
-            window.alert("Por favor selecciona un archivo de imagen válido.");
+        if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(archivo.type)) {
+            window.alert("Selecciona una imagen JPG, PNG, WEBP o GIF.");
             return;
         }
-        if (archivo.size > 2 * 1024 * 1024) {
-            window.alert("La imagen es demasiado grande. Elige una de máximo 2 MB.");
+        if (archivo.size > 8 * 1024 * 1024) {
+            window.alert("La imagen original supera el máximo de 8 MB.");
             return;
         }
-        const lector = new FileReader();
-        lector.onload = () => {
-            setFormulario({ ...formulario, imagen: lector.result as string });
-        };
-        lector.onerror = () => {
-            window.alert("No se pudo leer la imagen seleccionada.");
-        };
-        lector.readAsDataURL(archivo);
+        const urlTemporal = URL.createObjectURL(archivo);
+        try {
+            const imagen = new Image();
+            imagen.src = urlTemporal;
+            await imagen.decode();
+
+            const escala = Math.min(1, 1600 / Math.max(imagen.naturalWidth, imagen.naturalHeight));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(imagen.naturalWidth * escala));
+            canvas.height = Math.max(1, Math.round(imagen.naturalHeight * escala));
+            const contexto = canvas.getContext("2d");
+            if (!contexto) throw new Error("No se pudo preparar la imagen.");
+            contexto.fillStyle = "#ffffff";
+            contexto.fillRect(0, 0, canvas.width, canvas.height);
+            contexto.drawImage(imagen, 0, 0, canvas.width, canvas.height);
+
+            let calidad = 0.86;
+            let imagenJpeg = canvas.toDataURL("image/jpeg", calidad);
+            while (imagenJpeg.length > 7_500_000 && calidad > 0.5) {
+                calidad -= 0.08;
+                imagenJpeg = canvas.toDataURL("image/jpeg", calidad);
+            }
+            if (!imagenJpeg.startsWith("data:image/jpeg;base64,/9j/")) {
+                throw new Error("El navegador no pudo convertir la imagen a JPEG.");
+            }
+            if (imagenJpeg.length > 7_500_000) {
+                throw new Error("La imagen convertida aún es demasiado grande.");
+            }
+            setFormulario((actual) => ({ ...actual, imagen: imagenJpeg }));
+        } catch {
+            window.alert("No se pudo convertir la imagen. Prueba con otro archivo JPG, PNG, WEBP o GIF.");
+        } finally {
+            URL.revokeObjectURL(urlTemporal);
+            event.target.value = "";
+        }
     };
 
     const registrarProducto = async (event: FormEvent<HTMLFormElement>) => {
@@ -697,7 +724,7 @@ function Productos() {
                                     onChange={manejarCambioImagen}
                                     className="block w-full text-sm text-text-secondary file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-white hover:file:bg-primary-dark"
                                 />
-                                <p className="mt-1 text-xs text-text-muted">Formatos aceptados: JPG, PNG, WEBP, GIF. Máximo recomendado 2 MB.</p>
+                                <p className="mt-1 text-xs text-text-muted">Se convierte y guarda como JPEG Base64. Máximo original: 8 MB.</p>
                             </div>
 
                             <div className="grid grid-cols-2 gap-3">
