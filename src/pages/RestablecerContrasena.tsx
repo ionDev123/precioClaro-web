@@ -2,6 +2,16 @@ import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff, PackageCheck } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 
+const evaluarFortaleza = (password: string): 'débil' | 'intermedia' | 'fuerte' => {
+  const normalizada = password.trim().toLocaleLowerCase();
+  if (password.length < 12 || ['password1234', 'contraseña123', 'contrasena123', 'admin12345678', 'qwerty123456'].includes(normalizada)) return 'débil';
+  const clases = [/[a-z]/.test(password), /[A-Z]/.test(password), /\d/.test(password), /[^A-Za-z0-9]/.test(password)].filter(Boolean).length;
+  const secuencial = /(0123|1234|2345|3456|4567|5678|6789|abcd|bcde|cdef|qwerty)/i.test(password);
+  const puntuacion = Number(password.length >= 16) + Number(clases >= 2) + Number(clases >= 3)
+    + Number(!secuencial) + Number(new Set(password).size >= 8);
+  return puntuacion >= 4 ? 'fuerte' : puntuacion >= 2 ? 'intermedia' : 'débil';
+};
+
 export default function RestablecerContrasena() {
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
@@ -11,6 +21,7 @@ export default function RestablecerContrasena() {
   const [cargando, setCargando] = useState(false);
   const [completado, setCompletado] = useState(false);
   const [error, setError] = useState('');
+  const fortaleza = evaluarFortaleza(password);
 
   const restablecer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -19,8 +30,8 @@ export default function RestablecerContrasena() {
       setError('El enlace no contiene un token válido. Solicita uno nuevo.');
       return;
     }
-    if (password.length < 12) {
-      setError('La contraseña debe tener al menos 12 caracteres.');
+    if (fortaleza === 'débil') {
+      setError('Elige una contraseña de fortaleza intermedia o fuerte (mínimo 12 caracteres y variedad de caracteres).');
       return;
     }
     if (password !== confirmation) {
@@ -64,7 +75,7 @@ export default function RestablecerContrasena() {
           </div>
         ) : (
           <form onSubmit={restablecer} className="space-y-4">
-            <p className="text-sm leading-6 text-[#6e6479]">La contraseña debe tener al menos 12 caracteres. El enlace solo puede utilizarse una vez.</p>
+            <p className="text-sm leading-6 text-[#6e6479]">Usa al menos 12 caracteres. Se aceptan contraseñas de fortaleza intermedia o fuerte. El enlace solo puede utilizarse una vez.</p>
             <div>
               <label htmlFor="nueva-contrasena" className="mb-1 block text-sm font-semibold text-[#40374d]">Nueva contraseña</label>
               <div className="relative">
@@ -73,6 +84,9 @@ export default function RestablecerContrasena() {
                   {mostrar ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+              <p aria-live="polite" className={`mt-1 text-xs font-semibold ${fortaleza === 'fuerte' ? 'text-emerald-700' : fortaleza === 'intermedia' ? 'text-amber-700' : 'text-rose-700'}`}>
+                Fortaleza: {password ? fortaleza : 'débil'}
+              </p>
             </div>
             <div>
               <label htmlFor="confirmar-nueva-contrasena" className="mb-1 block text-sm font-semibold text-[#40374d]">Confirmar contraseña</label>

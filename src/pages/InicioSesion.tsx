@@ -1,8 +1,19 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 
 interface InicioSesionProps {
-  onIniciarSesion: (correo: string, contrasena: string) => Promise<void>;
+  onIniciarSesion: (correo: string, contrasena: string, captchaToken: string, captchaAnswer: string) => Promise<void>;
+}
+
+interface CaptchaChallenge {
+  captchaToken: string;
+  question: string;
+}
+
+async function solicitarCaptcha(): Promise<CaptchaChallenge> {
+  const response = await fetch('/api/auth/captcha');
+  if (!response.ok) throw new Error('No se pudo cargar la verificación de acceso.');
+  return await response.json() as CaptchaChallenge;
 }
 
 function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
@@ -11,14 +22,36 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
   const [mostrarContrasena, setMostrarContrasena] = useState(false);
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
+  const [captcha, setCaptcha] = useState<CaptchaChallenge | null>(null);
+  const [captchaAnswer, setCaptchaAnswer] = useState('');
+  const [captchaError, setCaptchaError] = useState('');
+
+  useEffect(() => {
+    void solicitarCaptcha().then(setCaptcha).catch((captchaLoadError: unknown) => {
+      setCaptchaError(captchaLoadError instanceof Error ? captchaLoadError.message : 'No se pudo cargar CAPTCHA.');
+    });
+  }, []);
+
+  const renovarCaptcha = async () => {
+    setCaptcha(null);
+    setCaptchaAnswer('');
+    try {
+      setCaptcha(await solicitarCaptcha());
+      setCaptchaError('');
+    } catch (captchaLoadError) {
+      setCaptchaError(captchaLoadError instanceof Error ? captchaLoadError.message : 'No se pudo cargar CAPTCHA.');
+    }
+  };
 
   const confirmarAcceso = async () => {
     setError('');
     setCargando(true);
     try {
-      await onIniciarSesion(correo.trim().toLowerCase(), contrasena);
+      if (!captcha) throw new Error('Espera a que cargue la verificación de acceso.');
+      await onIniciarSesion(correo.trim().toLowerCase(), contrasena, captcha.captchaToken, captchaAnswer.trim());
     } catch (error) {
       setError(error instanceof Error ? error.message : 'No se pudo iniciar sesión.');
+      await renovarCaptcha();
     } finally {
       setCargando(false);
     }
@@ -27,8 +60,8 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
   const enviarFormulario = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const correoValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim());
-    if (!correoValido || contrasena.length < 12) {
-      setError('Ingresa un correo válido y una contraseña de al menos 12 caracteres.');
+    if (!correoValido || contrasena.length < 12 || !captchaAnswer.trim()) {
+      setError('Ingresa un correo válido, una contraseña de al menos 12 caracteres y resuelve la verificación.');
       return;
     }
     setError('');
@@ -88,6 +121,23 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
               </div>
 
               <div>
+                <label htmlFor="respuesta-captcha" className="mb-2 block text-sm font-semibold text-[#40374d]">
+                  Verificación: {captcha?.question ?? captchaError ?? 'Cargando...'}
+                </label>
+                <input
+                  id="respuesta-captcha"
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  value={captchaAnswer}
+                  onChange={(event) => setCaptchaAnswer(event.target.value)}
+                  disabled={!captcha}
+                  className="w-full rounded-xl border border-[#d8cde5] bg-white px-4 py-3.5 text-sm text-[#202454] outline-none transition focus:border-[#9462e7] focus:ring-4 focus:ring-[#9462e7]/10 disabled:bg-[#f7f5fa]"
+                  placeholder="Respuesta"
+                />
+              </div>
+
+              <div>
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <label htmlFor="contrasena-acceso" className="text-sm font-semibold text-[#40374d]">
                     Contraseña
@@ -125,7 +175,7 @@ function InicioSesion({ onIniciarSesion }: InicioSesionProps) {
 
               <button
                 type="submit"
-                disabled={cargando}
+                disabled={cargando || !captcha}
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9462e7] px-4 py-3.5 text-sm font-bold text-white shadow-[0_10px_24px_rgba(148,98,231,0.22)] transition hover:bg-[#202454] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9462e7]"
               >
                 {cargando ? 'Verificando...' : 'Iniciar sesión'}

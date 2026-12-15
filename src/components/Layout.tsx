@@ -53,12 +53,12 @@ function Layout() {
     return () => window.removeEventListener('precio-claro-conflicto-datos', mostrarConflicto);
   }, []);
 
-  const iniciarSesion = async (correo: string, contrasena: string) => {
+  const iniciarSesion = async (correo: string, contrasena: string, captchaToken: string, captchaAnswer: string) => {
     const respuesta = await fetch('/api/auth/login', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: correo, password: contrasena }),
+      body: JSON.stringify({ email: correo, password: contrasena, captchaToken, captchaAnswer }),
     });
     const resultado = await respuesta.json() as { user?: { email: string; role: 'owner' | 'manager' | 'staff' }; error?: string; message?: string };
     if (!respuesta.ok || !resultado.user) {

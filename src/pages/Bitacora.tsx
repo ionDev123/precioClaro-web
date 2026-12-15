@@ -8,6 +8,8 @@ interface EventoAuditoria {
   entidad: string;
   entidadId: string;
   detalle: string;
+  ipAddress: string | null;
+  userAgent: string | null;
   createdAt: string;
 }
 
@@ -71,12 +73,19 @@ function Bitacora() {
         {cargando ? (
           <div className="px-6 py-14 text-center text-sm text-text-secondary">Cargando eventos…</div>
         ) : eventosFiltrados.length ? eventosFiltrados.map((evento) => (
-          <article key={evento.id} className="grid gap-2 border-b border-dark-border px-4 py-4 last:border-b-0 md:grid-cols-[1fr_0.8fr_0.8fr_1.2fr_2fr] md:items-center md:gap-3">
-            <p className="break-all text-sm font-semibold text-text-primary">{evento.usuario}</p>
-            <span className="w-fit rounded-full bg-primary/10 px-2 py-1 text-xs font-bold capitalize text-primary">{evento.accion.replace(/_/g, ' ')}</span>
-            <p className="text-sm text-text-secondary">{evento.entidad} #{evento.entidadId}</p>
-            <p className="text-sm text-text-secondary">{new Intl.DateTimeFormat('es-BO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(evento.createdAt))}</p>
-            <p className="text-sm text-text-secondary">{evento.detalle}</p>
+          <article key={evento.id} className="border-b border-dark-border px-4 py-4 last:border-b-0">
+            <div className="grid gap-2 md:grid-cols-[1fr_0.8fr_0.8fr_1.2fr_2fr] md:items-center md:gap-3">
+              <p className="break-all text-sm font-semibold text-text-primary">{evento.usuario}</p>
+              <span className="w-fit rounded-full bg-primary/10 px-2 py-1 text-xs font-bold capitalize text-primary">{evento.accion.replace(/_/g, ' ')}</span>
+              <p className="text-sm text-text-secondary">{evento.entidad} #{evento.entidadId}</p>
+              <p className="text-sm text-text-secondary">{new Intl.DateTimeFormat('es-BO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(evento.createdAt))}</p>
+              <p className="text-sm text-text-secondary">{evento.detalle}</p>
+            </div>
+            {(evento.ipAddress || evento.userAgent) && (
+              <p className="mt-2 break-all text-xs text-text-muted">
+                IP: {evento.ipAddress || 'No disponible'} · Navegador/dispositivo: {evento.userAgent || 'No disponible'}
+              </p>
+            )}
           </article>
         )) : (
           <div className="flex flex-col items-center px-6 py-14 text-center">
