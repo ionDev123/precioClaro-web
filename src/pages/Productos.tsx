@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Search, Plus, Save, X, Pencil, Archive, ArchiveRestore, Printer, Minus, FileText, ScanLine } from "lucide-react";
 import ProductoCard from "../components/ProductoCard";
@@ -203,6 +203,27 @@ function Productos() {
         pdf.setFontSize(8);
         pdf.text(`${lineas.length} productos · ${lineas.reduce((suma, linea) => suma + linea.cantidad, 0)} unidades`, ancho / 2, y, { align: "center" });
         pdf.save(`listado-productos-${new Date().toISOString().slice(0, 10)}.pdf`);
+    };
+
+    const manejarCambioImagen = (event: ChangeEvent<HTMLInputElement>) => {
+        const archivo = event.target.files?.[0];
+        if (!archivo) return;
+        if (!archivo.type.startsWith("image/")) {
+            window.alert("Por favor selecciona un archivo de imagen válido.");
+            return;
+        }
+        if (archivo.size > 2 * 1024 * 1024) {
+            window.alert("La imagen es demasiado grande. Elige una de máximo 2 MB.");
+            return;
+        }
+        const lector = new FileReader();
+        lector.onload = () => {
+            setFormulario({ ...formulario, imagen: lector.result as string });
+        };
+        lector.onerror = () => {
+            window.alert("No se pudo leer la imagen seleccionada.");
+        };
+        lector.readAsDataURL(archivo);
     };
 
     const registrarProducto = async (event: FormEvent<HTMLFormElement>) => {
@@ -651,8 +672,32 @@ function Productos() {
                             </div>
 
                             <div>
-                                <label htmlFor="imagen-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Imagen (URL)</label>
-                                <input id="imagen-producto" type="url" value={formulario.imagen} onChange={(event) => setFormulario({ ...formulario, imagen: event.target.value })} className="input-grande" placeholder="https://..." />
+                                <label htmlFor="imagen-producto" className="mb-1 block text-sm font-semibold text-text-secondary">Imagen del producto</label>
+                                {formulario.imagen && (
+                                    <div className="mb-2 flex items-center gap-3">
+                                        <img
+                                            src={formulario.imagen}
+                                            alt={`Vista previa de ${formulario.nombre}`}
+                                            className="w-24 h-24 rounded-lg object-cover border border-dark-border bg-surface"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setFormulario({ ...formulario, imagen: "" })}
+                                            aria-label="Eliminar imagen"
+                                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-100"
+                                        >
+                                            <X size={18} />
+                                        </button>
+                                    </div>
+                                )}
+                                <input
+                                    id="imagen-producto"
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp,image/gif"
+                                    onChange={manejarCambioImagen}
+                                    className="block w-full text-sm text-text-secondary file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-white hover:file:bg-primary-dark"
+                                />
+                                <p className="mt-1 text-xs text-text-muted">Formatos aceptados: JPG, PNG, WEBP, GIF. Máximo recomendado 2 MB.</p>
                             </div>
 
                             <div className="grid grid-cols-2 gap-3">
